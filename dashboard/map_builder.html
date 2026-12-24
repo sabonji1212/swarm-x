@@ -1,0 +1,2418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SWARM-X — Map &amp; Conditions Studio</title>
+  <style>
+    :root {
+      --bg: #090b0f;
+      --surface: #0f1218;
+      --surface-2: #151a22;
+      --surface-3: #1c222d;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-strong: rgba(56, 189, 248, 0.48);
+      --text: #eef2f6;
+      --sub: #8b95a5;
+      --sky: #38bdf8;
+      --violet: #94a3b8;
+      --amber: #f59e0b;
+      --gold: #eab308;
+      --emerald: #10b981;
+      --rose: #ef4444;
+      --mono: "JetBrains Mono", "Cascadia Code", "SF Mono", Consolas, ui-monospace, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      background: rgba(9, 11, 15, 0.92);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .topbar-inner {
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: 8px 18px;
+      min-height: 50px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 10px;
+    }
+
+    @media (max-width: 1120px) {
+      .topbar-inner {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+    }
+
+    .brand-group { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; justify-self: start; white-space: nowrap; overflow: hidden; }
+    .brand-mark {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 13.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .brand-dot {
+      width: 7px; height: 7px; border-radius: 2px;
+      background: var(--sky);
+    }
+
+    .pill {
+      font-family: var(--mono);
+      font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+      color: var(--sub);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      padding: 3px 8px; border-radius: 4px;
+    }
+
+    .nav-tabs {
+      display: flex; align-items: center; gap: 2px; padding: 2px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+      justify-self: center; white-space: nowrap;
+    }
+
+    .nav-tabs a {
+      text-decoration: none; color: var(--sub); font-size: 12px; font-weight: 600;
+      padding: 5px 12px; border-radius: 4px; transition: color 0.14s ease, background 0.14s ease;
+    }
+
+    .nav-tabs a:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+    .nav-tabs a.active {
+      color: var(--text); background: var(--surface-3);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .page {
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: 14px 18px 24px;
+      display: grid;
+      grid-template-columns: 410px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) { .page { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .card-header h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11.5px;
+      color: var(--sub);
+      flex-wrap: wrap;
+    }
+
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+    .editor-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      border-radius: 10px;
+      background: rgba(5, 8, 17, 0.78);
+      border: 1px solid var(--line);
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .tool-btn {
+      background: var(--surface-2);
+      color: var(--sub);
+      border: 1px solid var(--line);
+      padding: 5px 10px;
+      font-size: 11.5px;
+      border-radius: 8px;
+    }
+
+    .tool-btn:hover {
+      color: var(--text);
+      border-color: var(--line-strong);
+    }
+
+    .tool-btn.active {
+      color: #e0f2fe;
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.55);
+      font-weight: 700;
+    }
+
+    .tool-btn.erase.active {
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.55);
+    }
+
+    .coord-readout {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--sky);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    .guide-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(5, 8, 17, 0.78);
+      border: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--sub);
+      line-height: 1.5;
+    }
+
+    .guide-box strong { color: var(--text); }
+
+    label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--sub);
+      margin-bottom: 4px;
+      margin-top: 8px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: #050811;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-family: inherit;
+    }
+
+    select { color-scheme: dark; }
+    select option { background: #0f172a; color: #f1f5f9; }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--line-strong);
+    }
+
+    textarea { min-height: 74px; resize: vertical; }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-preset {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+      padding: 7px 8px;
+    }
+
+    .btn-preset:hover {
+      border-color: var(--line-strong);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .btn-gen {
+      width: 100%;
+      margin-top: 10px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      font-weight: 700;
+    }
+
+    .btn-gen:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.68);
+    }
+
+    .btn-img {
+      width: 100%;
+      margin-top: 8px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+
+    .btn-apply {
+      width: 100%;
+      margin-top: 10px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.48);
+      color: #a7f3d0;
+      font-weight: 700;
+    }
+
+    .btn-apply:hover:not(:disabled) {
+      background: rgba(16, 185, 129, 0.24);
+      border-color: rgba(16, 185, 129, 0.72);
+    }
+
+    .btn-load {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+      padding: 5px 10px;
+      font-size: 11.5px;
+    }
+
+    .status-msg {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--sky);
+      min-height: 18px;
+      white-space: pre-line;
+      word-break: break-word;
+    }
+
+    canvas.preview-canvas {
+      width: 100%;
+      max-width: 100%;
+      aspect-ratio: 14 / 9;
+      max-height: 68vh;
+      aspect-ratio: 1 / 1;
+      display: block;
+      margin: 0 auto;
+      background: #050811;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      touch-action: none;
+    }
+
+    .rationale {
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: var(--sub);
+      line-height: 1.5;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: #050811;
+      border: 1px solid var(--line);
+      margin-top: 6px;
+      font-size: 12px;
+    }
+
+    .gallery-wrap {
+      max-width: 1720px;
+      margin: 12px auto 0;
+      padding: 0 18px;
+    }
+
+    .gallery-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .gallery-head h3 {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--sub);
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: 10px;
+    }
+
+    .flag-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+      transition: border-color 0.14s ease;
+    }
+
+    .flag-card:hover { border-color: rgba(56, 189, 248, 0.45); }
+    .flag-title { font-size: 12.5px; font-weight: 700; color: var(--text); }
+    .flag-sub { font-size: 11px; color: var(--sub); line-height: 1.35; }
+    .flag-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: #7dd3fc;
+    }
+    .flag-actions { display: flex; gap: 6px; margin-top: 2px; }
+    .flag-actions button { flex: 1; padding: 5px 8px; font-size: 11px; border-radius: 6px; }
+    .btn-sim-now {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.48);
+      color: #a7f3d0;
+    }
+    .btn-sim-now:hover { background: rgba(16, 185, 129, 0.28); }
+
+    .scorecard-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      margin-bottom: 8px;
+      border-radius: 7px;
+      background: #060a13;
+      border: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .sc-chip {
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      color: var(--text);
+    }
+
+    .sc-chip.good { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.42); background: rgba(16, 185, 129, 0.10); }
+    .sc-chip.warn { color: #fcd34d; border-color: rgba(245, 158, 11, 0.42); background: rgba(245, 158, 11, 0.10); }
+
+    .planner-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    @media (max-width: 900px) { .planner-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .analysis-output {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #050811;
+      border: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--sub);
+      display: none;
+    }
+
+    .analysis-output table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .analysis-output th, .analysis-output td {
+      padding: 4px 7px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+    }
+    .analysis-output th { color: var(--muted); text-transform: uppercase; font-size: 10px; }
+    }
+
+    .history-meta { color: var(--sub); font-size: 11px; margin-top: 2px; }
+  </style>
+  <link rel="stylesheet" href="/static/swarmx.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <div class="brand-mark">
+          <span class="brand-dot"></span>
+          <span>SWARM-X</span>
+        </div>
+        <span class="pill">MAP &amp; CONDITIONS STUDIO</span>
+      </div>
+
+      <nav class="nav-tabs" aria-label="SWARM-X Views">
+        <a href="/">Live Operations</a>
+        <a href="/map-builder" class="active">Arena Studio</a>
+        <a href="/analytics">Telemetry &amp; Replay</a>
+      </nav>
+      <div></div>
+    </div>
+  </header>
+
+  <section class="gallery-wrap" aria-label="Built-In Real-Scale Facilities">
+    <details>
+      <summary class="gallery-head" style="cursor:pointer;list-style:none;">
+        <h3>Flagship Real-Scale Architectural Facilities (Click to Expand · 90m–120m Scale)</h3>
+        <span class="pill" id="galleryStatusPill">5 Built-In Facilities · 90m–120m Scale ▾</span>
+      </summary>
+      <div id="flagshipGallery" class="gallery-grid" style="margin-top:10px;"></div>
+    </details>
+  </section>
+
+  <main class="page">
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <h3>1. Environment Mode &amp; Generator</h3>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:12px;">
+          <button type="button" id="btnModeBuilding" class="btn-gen" style="margin-top:0;padding:8px 6px;font-size:11.5px;" onclick="setStudioEnvMode('building')">🏢 Building (1–4F)</button>
+          <button type="button" id="btnModeTerrain" class="btn-preset" style="margin-top:0;padding:8px 6px;font-size:11.5px;border-color:rgba(52,211,153,0.45);color:#a7f3d0;" onclick="setStudioEnvMode('terrain')">🌍 Outdoor (120m)</button>
+          <button type="button" id="btnModeCity" class="btn-preset" style="margin-top:0;padding:8px 6px;font-size:11.5px;border-color:rgba(250,204,21,0.45);color:#fde68a;" onclick="setStudioEnvMode('city')">🏙️ Mega City (5 km)</button>
+        </div>
+
+        <div id="megaCityPanel" style="display:none;margin-bottom:10px;">
+          <label>Mega City Urban Disaster Scale (Dense Real-Scale Buildings · Up to 5 km × 5 km)</label>
+          <div class="preset-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px;">
+            <button type="button" id="citySz1" class="btn-preset" onclick="setCityScaleKm(500)">1 km × 1 km</button>
+            <button type="button" id="citySz2" class="btn-preset" onclick="setCityScaleKm(1250)">2.5 km × 2.5 km</button>
+            <button type="button" id="citySz5" class="btn-gen" style="margin-top:0;" onclick="setCityScaleKm(2500)">5 km × 5 km</button>
+          </div>
+          <label>Choose Urban District Layout (150–220+ Buildings, Boulevards, Parks &amp; Bridges)</label>
+          <div style="display:grid;grid-template-columns:1fr;gap:7px;margin-bottom:8px;">
+            <button type="button" class="btn-preset" style="text-align:left;padding:10px;border-color:rgba(56,189,248,0.45);" onclick="generateCityPreset('downtown_metropolis')">
+              <strong style="display:block;color:#f1f5f9;font-size:12.5px;">🏙️ Downtown Disaster Metropolis</strong>
+              <span style="font-size:10.5px;color:#94a3b8;">Skyscraper core, grand boulevards, river bridges, civic parks &amp; roundabout</span>
+            </button>
+            <button type="button" class="btn-preset" style="text-align:left;padding:10px;border-color:rgba(14,165,233,0.45);" onclick="generateCityPreset('coastal_port_city')">
+              <strong style="display:block;color:#f1f5f9;font-size:12.5px;">⚓ Coastal Harbor &amp; Industrial City</strong>
+              <span style="font-size:10.5px;color:#94a3b8;">Waterfront bay, shipping container yards, coastal highway &amp; hillside towers</span>
+            </button>
+            <button type="button" class="btn-preset" style="text-align:left;padding:10px;border-color:rgba(251,146,60,0.45);" onclick="generateCityPreset('historic_medina_city')">
+              <strong style="display:block;color:#f1f5f9;font-size:12.5px;">🕌 Grand Historic Quarter &amp; Ring City</strong>
+              <span style="font-size:10.5px;color:#94a3b8;">Radiating avenues, dense terracotta courtyard blocks, grand square &amp; oasis parks</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="outdoorTerrainPanel" style="display:none;margin-bottom:10px;">
+          <label>Choose an Outdoor or Organic 1-Floor Disaster Terrain (No Multi-Floor Box)</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+            <button type="button" class="btn-preset" style="text-align:left;padding:10px;border-color:rgba(56,189,248,0.42);" onclick="generateTerrainPreset('earthquake_village', 60)">
+              <strong style="display:block;color:#f1f5f9;font-size:12.5px;">🏚️ Earthquake Village</strong>
+              <span style="font-size:10.5px;color:#94a3b8;">120m · Sealed houses &amp; alleys</span>
+            </button>
+            <button type="button" class="btn-preset" style="text-align:left;padding:10px;border-color:rgba(251,146,60,0.45);" onclick="generateTerrainPreset('plane_crash', 60)">
+              <strong style="display:block;color:#f1f5f9;font-size:12.5px;">✈️ Plane Crash Site</strong>
+              <span style="font-size:10.5px;color:#94a3b8;">120m · Fuselage, wings &amp; fires</span>
+            </button>
+            <button type="button" class="btn-preset" style="text-align:left;padding:10px;border-color:rgba(167,139,250,0.45);" onclick="generateTerrainPreset('organic_cave', 60)">
+              <strong style="display:block;color:#f1f5f9;font-size:12.5px;">🕳️ Organic Cave</strong>
+              <span style="font-size:10.5px;color:#94a3b8;">120m · Jagged cavern &amp; water pools</span>
+            </button>
+            <button type="button" class="btn-preset" style="text-align:left;padding:10px;border-color:rgba(250,204,21,0.45);" onclick="generateTerrainPreset('desert_canyon', 60)">
+              <strong style="display:block;color:#f1f5f9;font-size:12.5px;">🏜️ Desert Canyon</strong>
+              <span style="font-size:10.5px;color:#94a3b8;">120m · Mesas, flood &amp; boulders</span>
+            </button>
+          </div>
+          <label>Terrain Size</label>
+          <div class="preset-grid" style="grid-template-columns:repeat(3,1fr);">
+            <button type="button" class="btn-preset" onclick="setSize(40.0)">80m × 80m</button>
+            <button type="button" class="btn-preset" onclick="setSize(50.0)">100m × 100m</button>
+            <button type="button" class="btn-preset" onclick="setSize(60.0)">120m × 120m</button>
+          </div>
+        </div>
+
+        <div id="buildingModePanel">
+        <label>Quick Arena Dimensions (Up to 130m × 130m)</label>
+        <div class="preset-grid">
+          <button type="button" class="btn-preset" onclick="setSize(15.0)">30m × 30m</button>
+          <button type="button" class="btn-preset" onclick="setSize(30.0)">60m × 60m</button>
+          <button type="button" class="btn-preset" onclick="setSize(50.0)">100m × 100m</button>
+          <button type="button" class="btn-preset" onclick="setSize(60.0)">120m × 120m</button>
+        </div>
+
+        <div class="row-2">
+          <div>
+            <label for="halfSize">Half-Size (m, 2.5–2500 -> 5 km)</label>
+            <input id="halfSize" type="number" step="1" min="2.5" max="2500.0" value="15.0" oninput="onHalfSizeInput()" onchange="onHalfSizeInput()" />
+          </div>
+          <div>
+            <label for="targetCov">Target Coverage (%)</label>
+            <input id="targetCov" type="number" step="1" min="50" max="100" value="95.0" />
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div>
+            <label for="damageMode">Disaster Damage Pass</label>
+            <select id="damageMode">
+              <option value="earthquake" selected>Earthquake (Rubble &amp; Breaches)</option>
+              <option value="chemical_leak">Chemical / Gas Leak</option>
+              <option value="blast">Blast Impact Zone</option>
+              <option value="fire">Fire Containment Block</option>
+              <option value="none">Intact Building (No Damage)</option>
+            </select>
+          </div>
+          <div>
+            <label for="timeOfDay">Occupancy Profile</label>
+            <select id="timeOfDay">
+              <option value="day" selected>Daytime (Active Hallways)</option>
+              <option value="night">Night Shift (Wards &amp; Shelters)</option>
+              <option value="evacuation">Evacuation (Stairs &amp; Lobbies)</option>
+            </select>
+          </div>
+        </div>
+
+        <label>Architectural Blueprint Presets (1-Click Generate)</label>
+        <div class="preset-grid">
+          <button type="button" class="btn-preset" onclick="applyPromptPreset('Hospital medical triage wing with 6 ICU and trauma wards off a central spine corridor, nurses station, and bio-vault')">Hospital Triage Wing</button>
+          <button type="button" class="btn-preset" onclick="applyPromptPreset('Automated logistics warehouse with parallel pallet racking aisles, central cross-aisle, supervisor offices, and cold-storage vault')">Logistics Warehouse</button>
+          <button type="button" class="btn-preset" onclick="applyPromptPreset('Earthquake urban disaster block with 4 breached corner buildings around a cross-avenue intersection, rubble barricades, and gas leak')">Earthquake Urban Block</button>
+          <button type="button" class="btn-preset" onclick="applyPromptPreset('Underground metro subway concourse with twin north and south platforms, transfer gates, structural pillars, and ticket booth')">Metro Subway Concourse</button>
+          <button type="button" class="btn-preset" onclick="applyPromptPreset('Corporate research lab and office campus with ring corridor, 4 corner suites, central glass atrium, and sealed server vault')">Office &amp; Server Campus</button>
+          <button type="button" class="btn-preset" onclick="applyPromptPreset('Fortified tactical battlefield compound with staggered blast walls, closed bunkers, rubble clusters, and breach corridors')">Fortified Compound</button>
+        </div>
+
+        <label for="promptInput">Arena Layout Prompt</label>
+        <textarea id="promptInput">Tactical battlefield compound with staggered blast walls, fortified bunkers, rubble debris, and breach corridors</textarea>
+
+        <button id="btnGen" type="button" class="btn-gen" onclick="generateMap()">Generate Architectural Map</button>
+        </div>
+
+        <label for="seedInput">Infinite Procedural Seed Generator (Shareable Seed)</label>
+        <div class="row-2">
+          <input id="seedInput" type="number" min="1" max="999999" value="4201" placeholder="Seed #" />
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-preset" style="flex:1;" onclick="randomizeSeedMap()">Randomize</button>
+            <button type="button" class="btn-preset" style="flex:1;" onclick="generateSeedMap()">Build Seed</button>
+          </div>
+        </div>
+
+        <details style="margin-top:10px;background:rgba(10,14,22,0.55);border:1px solid rgba(255,255,255,0.08);border-radius:9px;padding:8px 10px;">
+          <summary style="cursor:pointer;font-size:11.5px;font-weight:700;color:#7dd3fc;">Import Real Floorplan Image (PNG / JPG Vectorizer) ▾</summary>
+          <div style="margin-top:8px;">
+            <label for="floorplanFile">Upload Real Floorplan Image (PNG / JPG — Snapped Wall Vectorizer)</label>
+            <input id="floorplanFile" type="file" accept="image/png,image/jpeg,image/webp" />
+            <button id="btnImg" type="button" class="btn-img" onclick="importFloorplanImage()">Convert Floorplan Image to Walls</button>
+          </div>
+        </details>
+
+        <div id="statusMsg" class="status-msg"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>2. Entry Bay &amp; Fault Conditions</h3>
+        </div>
+        <div class="row-2">
+          <div>
+            <label for="entryEdge">Entry Edge</label>
+            <select id="entryEdge" onchange="drawPreview()">
+              <option value="west" selected>West Edge</option>
+              <option value="east">East Edge</option>
+              <option value="north">North Edge</option>
+              <option value="south">South Edge</option>
+            </select>
+          </div>
+          <div>
+            <label for="entryOffset">Edge Offset (m)</label>
+            <input id="entryOffset" type="number" step="0.2" value="0.0" oninput="drawPreview()" onchange="drawPreview()" />
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div>
+            <label for="doorWidth">Open Portal Span (m)</label>
+            <input id="doorWidth" type="number" step="0.2" min="1.5" max="6.0" value="2.40" oninput="drawPreview()" onchange="drawPreview()" />
+          </div>
+          <div>
+            <label for="faultMode">Fault Mode</label>
+            <select id="faultMode">
+              <option value="baseline" selected>Baseline</option>
+              <option value="permanent_fault">Permanent Fault</option>
+              <option value="fault_recover">Fault &amp; Recover</option>
+              <option value="cascading_fault">Cascading Fault</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="faultIds">Initial Faulted Rover IDs (0–9, comma separated)</label>
+        <input id="faultIds" type="text" placeholder="e.g. 2, 6" />
+
+        <div class="row-2">
+          <div>
+            <label for="numFloors">Building Floors (1–4)</label>
+            <select id="numFloors" onchange="onFloorsCountChange()">
+              <option value="1">1 Floor (Single Level)</option>
+              <option value="2" selected>2 Floors (Connected Stairs)</option>
+              <option value="3">3 Floors (Multi-Story Wing)</option>
+              <option value="4">4 Floors (Tower + Roof)</option>
+            </select>
+          </div>
+          <div>
+            <label for="numRobots">Robots (1–16)</label>
+            <input id="numRobots" type="number" min="1" max="16" step="1" value="10" />
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label for="numSurvs">Survivors (0–6)</label>
+            <input id="numSurvs" type="number" min="0" max="6" step="1" value="3" onchange="onEntityCountsChange()" />
+          </div>
+          <div>
+            <label for="numHazs">Hazards (0–4)</label>
+            <input id="numHazs" type="number" min="0" max="4" step="1" value="1" onchange="onEntityCountsChange()" />
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label for="enableDyn">DYN Patrol</label>
+            <select id="enableDyn" onchange="onEntityCountsChange()">
+              <option value="1" selected>Enabled (1)</option>
+              <option value="0">Disabled (0)</option>
+            </select>
+          </div>
+          <div>
+            <label for="numDrones">Micro-Drones (0–6)</label>
+            <input id="numDrones" type="number" min="0" max="6" step="1" value="2" onchange="syncDroneCountFromStudio(this.value)" />
+          </div>
+        </div>
+
+        <button id="btnApply" type="button" class="btn-apply" onclick="applyMap()">Apply Map &amp; Open Entry to Live Sim</button>
+        <button id="btnSaveBldg" type="button" class="btn-preset" style="width:100%;margin-top:6px;" onclick="saveBuildingToDb()">Save Multi-Floor Building (SQLite)</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Saved Multi-Floor Buildings</h3>
+        </div>
+        <div id="savedBuildingsList" style="font-size:12px;color:var(--sub);">No saved buildings yet.</div>
+      </div>
+
+      <div id="recentMapsCard" class="card" style="display:none;">
+        <div class="card-header">
+          <h3>Recent Generated Maps</h3>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3 id="mapTitle">Fortified Battlefield &amp; Bunker Complex</h3>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="background:#38bdf8;"></span>Walls &amp; Bays</span>
+          <span class="legend-item"><span class="swatch" style="background:#fb923c;"></span>Perimeter &amp; Rubble</span>
+          <span class="legend-item"><span class="swatch" style="background:#fb7185;"></span>DYN Patrol</span>
+          <span class="legend-item"><span class="swatch" style="background:#34d399;"></span>Portal / SURV</span>
+          <span class="legend-item"><span class="swatch" style="background:#facc15;"></span>HAZ-1</span>
+        </div>
+        <span class="pill" id="arenaDimLabel">Arena: 30.0m × 30.0m</span>
+      </div>
+
+      <div class="editor-toolbar" role="toolbar" aria-label="Interactive Arena Canvas Editor">
+        <div class="tool-group">
+          <button type="button" class="tool-btn active" id="mode_view" onclick="setEditMode('view')">View</button>
+          <button type="button" class="tool-btn" id="mode_wall" onclick="setEditMode('wall')">Draw Wall</button>
+          <button type="button" class="tool-btn" id="mode_obstacle" onclick="setEditMode('obstacle')">Draw Obstacle</button>
+          <button type="button" class="tool-btn erase" id="mode_erase" onclick="setEditMode('erase')">Erase Nearest</button>
+          <button type="button" class="tool-btn" id="mode_dyn" onclick="setEditMode('dyn')">Place DYN</button>
+          <button type="button" class="tool-btn" id="mode_surv" onclick="setEditMode('surv')">Place SURV</button>
+          <button type="button" class="tool-btn" id="mode_haz" onclick="setEditMode('haz')">Place HAZ</button>
+          <button type="button" class="tool-btn" id="mode_entrance" onclick="setEditMode('entrance')" title="Click near any outer perimeter wall to place the Command Bay entrance">Place Entrance</button>
+        </div>
+        <div class="tool-group">
+          <button type="button" class="tool-btn active" id="studio3DBtn" onclick="setStudioView('3d')">3D View</button>
+          <button type="button" class="tool-btn" id="studio2DBtn" onclick="setStudioView('2d')">2D Edit</button>
+          <button type="button" class="tool-btn active" id="stFloorAll" onclick="setStudioFloor(0)">All</button>
+          <button type="button" class="tool-btn" id="stFloor1" onclick="setStudioFloor(1)">F1</button>
+          <button type="button" class="tool-btn" id="stFloor2" onclick="setStudioFloor(2)">F2</button>
+          <button type="button" class="tool-btn" id="stFloor3" style="display:none;" onclick="setStudioFloor(3)">F3</button>
+          <button type="button" class="tool-btn" id="stFloor4" style="display:none;" onclick="setStudioFloor(4)">F4</button>
+          <select id="floorTopoSelect" title="Floor Layout Style for single-floor generation" style="width:auto;min-width:118px;background:#0f172a;color:#cbd5e1;border:1px solid rgba(148,163,184,0.28);border-radius:6px;padding:3px 7px;font-size:11px;font-family:inherit;">
+            <option value="auto">Style: Auto</option>
+            <option value="bsp_modular_campus">BSP Rooms</option>
+            <option value="staggered_ward_spine">Ward Spine</option>
+            <option value="offset_ring_atrium">Ring Atrium</option>
+            <option value="asymmetric_l_wing">L-Wing Labs</option>
+            <option value="industrial_mezzanine">Mezzanine Racks</option>
+            <option value="rooftop_penthouse">Roof Penthouse</option>
+          </select>
+          <button type="button" class="tool-btn" id="btnGenFloor" onclick="generateSelectedFloor()" style="border-color:rgba(52,211,153,0.55);color:#6ee7b7;" title="Generate ONLY the currently selected floor without changing other floors">Gen F1</button>
+          <span id="coordReadout" class="coord-readout">(0.00m, 0.00m)</span>
+          <button type="button" class="tool-btn" id="btnIntactToggle" onclick="toggleIntactView()" title="Toggle between post-disaster damage and intact architectural plan">Damaged View</button>
+          <button type="button" class="tool-btn" onclick="undoLastWall()" title="Remove last wall/obstacle segment">Undo Wall</button>
+          <button type="button" class="tool-btn" onclick="resetTriageMarkers()" title="Reset custom SURV/HAZ placements">Reset Triage</button>
+        </div>
+      </div>
+
+      <div id="scorecardBar" class="scorecard-bar">
+        <span class="sc-chip good">Realism: -- / 100</span>
+        <span class="sc-chip">Rooms: --</span>
+        <span class="sc-chip">Reachable: --%</span>
+        <span class="sc-chip">Avg Door: --m</span>
+      </div>
+
+      <canvas id="previewCanvas" class="preview-canvas" width="1080" height="700"></canvas>
+
+      <div class="guide-box">
+        <strong>Interactive Editor &amp; Color Guide:</strong>
+        Select <strong>Draw Wall</strong> or <strong>Draw Obstacle</strong> to click-and-drag <code>0.25m</code>-snapped segments onto the arena;
+        select <strong>Erase Nearest</strong> and click within <code>0.6m</code> of any segment to delete it;
+        use <strong>Place Entrance / DYN / SURV / HAZ</strong> to customize placements, then click <strong>Apply Map</strong>.
+      </div>
+
+      <p id="mapRationale" class="rationale">Architectural multi-zone compound with staggered blast walls, fortified bunkers, rubble clusters, and wide passages.</p>
+
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
+        <div class="card-header" style="margin-bottom:4px;">
+          <h3>Pre-Incident Mission Planner (Runs on Previewed Map)</h3>
+        </div>
+        <div class="planner-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+          <button id="btnOptEntry" type="button" class="btn-preset" onclick="runEntryOptimizer()">Optimize Entry Point</button>
+          <button id="btnFleetSize" type="button" class="btn-preset" onclick="runFleetSizing()">Fleet-Sizing Curve (2–16)</button>
+          <button id="btnSearchPlan" type="button" class="btn-apply" style="margin-top:0;" onclick="exportSearchPlan()">Printable Search Plan (PDF)</button>
+        </div>
+        <div id="analysisOutput" class="analysis-output"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/static/swarmx_3d.js?v=19"></script>
+  <script>
+    let studioViewMode = "3d";
+    let studioFloorFocus = 0;
+    let studioVp3D = null;
+
+    function ensureStudio3D() {
+      if (!studioVp3D && window.SwarmX3D) {
+        const pc = document.getElementById("previewCanvas");
+        if (pc) {
+          studioVp3D = window.SwarmX3D.createViewport(pc, {
+            defaultMode: "3d",
+            canOrbit: () => studioViewMode === "3d" && editMode === "view",
+            onRequestRender: () => drawPreview(),
+          });
+        }
+      }
+      return studioVp3D;
+    }
+
+    function getActiveEditFloorNum() {
+      return studioFloorFocus >= 1 ? studioFloorFocus : 1;
+    }
+
+    function ensureUpperFloorEntry(fl) {
+      if (!Array.isArray(currentSpec.upper_floors)) currentSpec.upper_floors = [];
+      let entry = currentSpec.upper_floors.find((u) => Number(u.floor) === fl);
+      if (!entry) {
+        entry = { floor: fl, title: `Level ${fl} · Upper Wing`, walls: [], rooms: [], survivors: [] };
+        currentSpec.upper_floors.push(entry);
+        currentSpec.upper_floors.sort((a, b) => Number(a.floor) - Number(b.floor));
+      }
+      if (!Array.isArray(entry.walls)) entry.walls = [];
+      if (!Array.isArray(entry.rooms)) entry.rooms = [];
+      if (!Array.isArray(entry.survivors)) entry.survivors = [];
+      return entry;
+    }
+
+    function getActiveFloorData(flNum) {
+      const fl = Number(flNum || getActiveEditFloorNum());
+      if (fl <= 1) {
+        if (!Array.isArray(currentSpec.walls)) currentSpec.walls = [];
+        return {
+          floor: 1,
+          title: currentSpec.floor1_title || "Level 1 · Ground",
+          walls: currentSpec.walls,
+          rooms: Array.isArray(currentSpec.rooms) ? currentSpec.rooms : [],
+          survivors: Array.isArray(currentSpec.custom_survivors) ? currentSpec.custom_survivors : null,
+        };
+      }
+      const u = ensureUpperFloorEntry(fl);
+      return { floor: fl, title: u.title, walls: u.walls, rooms: u.rooms, survivors: u.survivors };
+    }
+
+    async function generateSelectedFloor() {
+      const fl = getActiveEditFloorNum();
+      const btn = document.getElementById("btnGenFloor");
+      if (btn) btn.disabled = true;
+      setStatus(`Generating ONLY Floor ${fl}...`);
+      try {
+        const halfM = getHalfM();
+        const topo = document.getElementById("floorTopoSelect")?.value || "auto";
+        const body = {
+          floor_num: fl,
+          prompt: document.getElementById("promptInput").value || `Floor ${fl} layout`,
+          half_size_m: halfM,
+          entrance_edge: document.getElementById("entryEdge").value,
+          entrance_offset_m: parseFloat(document.getElementById("entryOffset").value || "0"),
+          building_type: currentSpec.building_type || "hospital",
+          topology: topo,
+          damage_mode: document.getElementById("damageMode")?.value || "earthquake",
+          time_of_day: document.getElementById("timeOfDay")?.value || "day",
+          num_survivors: fl === 1 ? (parseInt(document.getElementById("numSurvs")?.value || "3", 10) || 3) : 2,
+          existing_stairs: Array.isArray(currentSpec.stairs) ? currentSpec.stairs : [],
+        };
+        const res = await fetch("/api/map/generate-floor", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(formatErrorDetail(data.detail, `Floor ${fl} generation failed`));
+        if (fl === 1) {
+          currentSpec.walls = data.walls || [];
+          currentSpec.rooms = data.rooms || [];
+          currentSpec.floor1_title = data.title || "Level 1 · Ground";
+          currentSpec.custom_survivors = data.survivors || [];
+          if (data.hazards) currentSpec.custom_hazards = data.hazards;
+        } else {
+          const u = ensureUpperFloorEntry(fl);
+          u.title = data.title || `Level ${fl}`;
+          u.walls = data.walls || [];
+          u.rooms = data.rooms || [];
+          u.survivors = data.survivors || [];
+        }
+        isUserGeneratedSpec = true;
+        drawPreview();
+        setStatus(`Regenerated ONLY Floor ${fl} (Seed #${data.seed}, ${(data.walls || []).length} walls) — other floors untouched!`);
+      } catch (err) {
+        setStatus(err && err.message ? err.message : "Single-floor generation failed", true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function syncStudioFloorBtns(nf) {
+      const nFloors = Math.max(1, Math.min(4, Number(nf || 2)));
+      const bAll = document.getElementById("stFloorAll");
+      if (bAll) {
+        bAll.style.display = nFloors > 1 ? "" : "none";
+        bAll.classList.toggle("active", studioFloorFocus === 0);
+      }
+      for (let fl = 1; fl <= 4; fl++) {
+        const b = document.getElementById(`stFloor${fl}`);
+        if (!b) continue;
+        b.style.display = fl <= nFloors ? "" : "none";
+        b.classList.toggle("active", studioFloorFocus === fl);
+      }
+      const gBtn = document.getElementById("btnGenFloor");
+      if (gBtn) gBtn.textContent = `Gen F${getActiveEditFloorNum()}`;
+    }
+
+    function setStudioView(mode) {
+      studioViewMode = mode === "2d" ? "2d" : "3d";
+      const vp = ensureStudio3D();
+      if (vp) vp.setMode(studioViewMode);
+      const b3 = document.getElementById("studio3DBtn");
+      const b2 = document.getElementById("studio2DBtn");
+      if (b3) b3.classList.toggle("active", studioViewMode === "3d");
+      if (b2) b2.classList.toggle("active", studioViewMode === "2d");
+      if (studioViewMode === "3d") {
+        editMode = "view";
+        ["view","wall","obstacle","erase","dyn","surv","haz","entrance"].forEach((m) => {
+          const el = document.getElementById(`mode_${m}`);
+          if (el) el.classList.toggle("active", m === "view");
+        });
+      }
+      drawPreview();
+    }
+
+    function setStudioFloor(fl) {
+      studioFloorFocus = Number(fl || 0);
+      const vp = ensureStudio3D();
+      if (vp) vp.setViewFloor(studioFloorFocus);
+      const nf = Number((currentSpec && currentSpec.num_floors) || document.getElementById("numFloors")?.value || 2);
+      syncStudioFloorBtns(nf);
+      drawPreview();
+    }
+
+    function onFloorsCountChange() {
+      const nf = parseInt(document.getElementById("numFloors")?.value || "2", 10) || 2;
+      syncStudioFloorBtns(nf);
+      generateMap();
+    }
+
+    let isUserGeneratedSpec = false;
+    let intactViewOn = false;
+    let damagedWallsCache = null;
+    let editMode = "view";
+    let dragStartWorld = null;
+    let pointerWorld = null;
+    let hoveredEraseIdx = -1;
+
+    function updateIntactBtn() {
+      const btn = document.getElementById("btnIntactToggle");
+      if (!btn) return;
+      btn.textContent = intactViewOn ? "Intact Blueprint" : "Damaged View";
+      btn.classList.toggle("active", intactViewOn);
+    }
+
+    function toggleIntactView() {
+      if (!Array.isArray(currentSpec.intact_walls) || currentSpec.intact_walls.length === 0) {
+        setStatus("Generate or load a Flagship / Architectural map to compare Intact vs Damaged views.");
+        return;
+      }
+      if (!intactViewOn) {
+        damagedWallsCache = JSON.parse(JSON.stringify(currentSpec.walls || []));
+        currentSpec.walls = JSON.parse(JSON.stringify(currentSpec.intact_walls));
+        intactViewOn = true;
+      } else {
+        if (Array.isArray(damagedWallsCache)) {
+          currentSpec.walls = damagedWallsCache;
+        }
+        intactViewOn = false;
+      }
+      updateIntactBtn();
+      drawPreview();
+    }
+
+    function renderScorecard(sc) {
+      const bar = document.getElementById("scorecardBar");
+      if (!bar) return;
+      if (!sc) {
+        const wCnt = (currentSpec.walls || []).length;
+        const rCnt = (currentSpec.rooms || []).length;
+        const nFls = Math.max(1, Number(currentSpec.num_floors || (currentSpec.floors ? currentSpec.floors.length : 1)));
+        const hM = Number(document.getElementById("halfSize")?.value || 15);
+        bar.innerHTML =
+          `<span class="sc-chip good">Active Arena · ${(hM * 2).toFixed(0)}m × ${(hM * 2).toFixed(0)}m</span>` +
+          `<span class="sc-chip">Walls: ${wCnt}</span>` +
+          `<span class="sc-chip">Rooms: ${rCnt || "Open"}</span>` +
+          `<span class="sc-chip">Floors: ${nFls}F</span>`;
+        return;
+      }
+      const cls = sc.realism_score >= 85 ? "good" : "warn";
+      const warnTxt = Array.isArray(sc.warnings) && sc.warnings.length ? `<span class="sc-chip">${sc.warnings[0]}</span>` : "";
+      bar.innerHTML =
+        `<span class="sc-chip ${cls}">Realism: ${sc.realism_score}/100</span>` +
+        `<span class="sc-chip">Rooms: ${sc.room_count} (${sc.sealed_count || 0} sealed)</span>` +
+        `<span class="sc-chip">Reachable: ${sc.reachable_rooms_pct ?? sc.reachable_pct ?? 95}%</span>` +
+        `<span class="sc-chip">Avg Door: ${sc.avg_door_width_m}m</span>` +
+        warnTxt;
+    }
+
+    function formatErrorDetail(detail, fallbackMsg) {
+      if (!detail) return fallbackMsg || "Request failed";
+      if (typeof detail === "string") return detail;
+      if (Array.isArray(detail)) {
+        return detail.map((d) => {
+          if (typeof d === "string") return d;
+          const loc = Array.isArray(d.loc) ? d.loc.join(".") : "";
+          return loc ? `${loc}: ${d.msg || JSON.stringify(d)}` : (d.msg || JSON.stringify(d));
+        }).join(" | ");
+      }
+      if (typeof detail === "object") {
+        return detail.msg || detail.message || JSON.stringify(detail);
+      }
+      return String(detail);
+    }
+
+    function snapQuarter(v) {
+      return Math.round(Number(v) * 4) / 4;
+    }
+
+    function getHalfM() {
+      const raw = parseFloat(document.getElementById("halfSize").value);
+      return Math.max(2.5, Math.min(2500.0, Number.isNaN(raw) ? 15.0 : raw));
+    }
+
+    function defaultPreviewTriage(halfM) {
+      const lim = Math.max(1.2, halfM - 1.2);
+      const r = (v) => Math.round(v * 100) / 100;
+      return {
+        survivors: [
+          { id: "SURV-1", x: r(lim * 0.72), y: r(lim * 0.62) },
+          { id: "SURV-2", x: r(lim * 0.64), y: r(-lim * 0.68) },
+          { id: "SURV-3", x: r(-lim * 0.18), y: r(lim * 0.75) },
+        ],
+        hazards: [
+          { id: "HAZ-1", x: r(-lim * 0.42), y: r(-lim * 0.28), base_radius_m: 0.45 },
+        ],
+      };
+    }
+
+    function buildArchitecturalCompound(halfM, promptText = "") {
+      const h = Math.max(2.5, Math.min(65.0, Number(halfM) || 15.0));
+      const lim = Math.round(h * 0.88 * 100) / 100;
+      const r = (v) => Math.round(v * 100) / 100;
+      const p = String(promptText || "").toLowerCase();
+
+      function box(cx, cy, w, d, kind, thick) {
+        const hw = w * 0.5, hd = d * 0.5;
+        return [
+          { x1: r(cx - hw), y1: r(cy + hd), x2: r(cx + hw), y2: r(cy + hd), thickness: thick, kind },
+          { x1: r(cx - hw), y1: r(cy - hd), x2: r(cx + hw), y2: r(cy - hd), thickness: thick, kind },
+          { x1: r(cx - hw), y1: r(cy - hd), x2: r(cx - hw), y2: r(cy + hd), thickness: thick, kind },
+          { x1: r(cx + hw), y1: r(cy - hd), x2: r(cx + hw), y2: r(cy + hd), thickness: thick, kind }
+        ];
+      }
+
+      const xA = r(-lim * 0.52);
+      const xB = r(-lim * 0.08);
+      const xC = r(lim * 0.36);
+      const xD = r(lim * 0.72);
+      const yTop = r(lim * 0.56);
+      const yBot = r(-lim * 0.56);
+      const bW = r(Math.max(1.8, lim * 0.24));
+      const bD = r(Math.max(1.5, lim * 0.20));
+
+      const walls = [
+        { x1: xA, y1: r(-lim), x2: xA, y2: r(-lim * 0.38), thickness: 0.24, kind: "wall" },
+        { x1: xA, y1: r(-lim * 0.14), x2: xA, y2: r(lim * 0.14), thickness: 0.24, kind: "wall" },
+        { x1: xA, y1: r(lim * 0.38), x2: xA, y2: r(lim), thickness: 0.24, kind: "wall" },
+        { x1: xB, y1: r(-lim * 0.78), x2: xB, y2: r(-lim * 0.26), thickness: 0.22, kind: "wall" },
+        { x1: xB, y1: r(lim * 0.26), x2: xB, y2: r(lim * 0.78), thickness: 0.22, kind: "wall" },
+        { x1: r(xA + lim * 0.12), y1: yTop, x2: r(xB - lim * 0.08), y2: yTop, thickness: 0.20, kind: "wall" },
+        { x1: r(xA + lim * 0.12), y1: yBot, x2: r(xB - lim * 0.08), y2: yBot, thickness: 0.20, kind: "wall" },
+        { x1: xC, y1: r(-lim * 0.72), x2: xC, y2: r(-lim * 0.25), thickness: 0.22, kind: "wall" },
+        { x1: xC, y1: r(lim * 0.25), x2: xC, y2: r(lim * 0.72), thickness: 0.22, kind: "wall" },
+        ...box(r(lim * 0.14), r(lim * 0.38), bW, bD, "wall", 0.22),
+        ...box(r(lim * 0.14), r(-lim * 0.38), bW, bD, "wall", 0.22),
+        ...box(r(lim * 0.55), r(lim * 0.42), bW, bD, "wall", 0.22),
+        { x1: r(xD - lim * 0.09), y1: r(-lim * 0.22), x2: r(xD + lim * 0.09), y2: r(-lim * 0.22), thickness: 0.26, kind: "obstacle" },
+        { x1: r(xD - lim * 0.08), y1: r(lim * 0.05), x2: r(xD + lim * 0.08), y2: r(lim * 0.05), thickness: 0.26, kind: "obstacle" },
+        { x1: r(xD - lim * 0.07), y1: r(-lim * 0.56), x2: r(xD + lim * 0.07), y2: r(-lim * 0.56), thickness: 0.26, kind: "obstacle" }
+      ];
+
+      let title = "Fortified Battlefield & Bunker Complex";
+      if (p.includes("disaster") || p.includes("collapse") || p.includes("triage")) {
+        title = "Disaster Collapse & Triage Compound";
+      } else if (p.includes("labyrinth") || p.includes("corridor")) {
+        title = "Multi-Corridor Tactical Labyrinth";
+      } else if (p.includes("architectural") || p.includes("warehouse") || p.includes("complex")) {
+        title = "Multi-Wing Architectural Facility";
+      }
+
+      return {
+        title,
+        rationale: `Large architectural compound (${(h * 2).toFixed(1)}m × ${(h * 2).toFixed(1)}m) with staggered blast walls, enclosed bunkers, cross-corridors, rubble blocks, and dynamic patrol unit.`,
+        dynamic_obstacle_xy: [r(lim * 0.42), r(-lim * 0.10)],
+        walls,
+        custom_survivors: null,
+        custom_hazards: null,
+      };
+    }
+
+    let currentSpec = buildArchitecturalCompound(15.0);
+
+    function setEditMode(mode) {
+      editMode = mode;
+      if (mode !== "view" && studioViewMode === "3d") {
+        studioViewMode = "2d";
+        const vp = ensureStudio3D();
+        if (vp) vp.setMode("2d");
+        const b3 = document.getElementById("studio3DBtn");
+        const b2 = document.getElementById("studio2DBtn");
+        if (b3) b3.classList.remove("active");
+        if (b2) b2.classList.add("active");
+      }
+      dragStartWorld = null;
+      hoveredEraseIdx = -1;
+      for (const m of ["view", "wall", "obstacle", "erase", "dyn", "surv", "haz", "entrance"]) {
+        const btn = document.getElementById(`mode_${m}`);
+        if (btn) btn.classList.toggle("active", m === mode);
+      }
+      const canvas = document.getElementById("previewCanvas");
+      canvas.style.cursor = mode === "view" ? (studioViewMode === "3d" ? "grab" : "default") : (mode === "erase" ? "pointer" : "crosshair");
+      drawPreview();
+    }
+
+    function undoLastWall() {
+      const fd = getActiveFloorData();
+      if (Array.isArray(fd.walls) && fd.walls.length > 0) {
+        fd.walls.pop();
+        isUserGeneratedSpec = true;
+        drawPreview();
+        setStatus(`Removed last segment on Floor ${fd.floor} (${fd.walls.length} remaining).`);
+      }
+    }
+
+    function resetTriageMarkers() {
+      currentSpec.custom_survivors = null;
+      currentSpec.custom_hazards = null;
+      drawPreview();
+      setStatus("Reset SURV & HAZ markers to automatic arena placement.");
+    }
+
+    function pointToSegmentDist(px, py, seg) {
+      const x1 = Number(seg.x1), y1 = Number(seg.y1);
+      const x2 = Number(seg.x2), y2 = Number(seg.y2);
+      const dx = x2 - x1, dy = y2 - y1;
+      const l2 = dx * dx + dy * dy;
+      if (l2 < 1e-8) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function findNearestSegmentIndex(wx, wy, maxDistM = 0.6) {
+      const list = getActiveFloorData().walls || [];
+      let bestIdx = -1;
+      let bestD = maxDistM;
+      for (let i = 0; i < list.length; i++) {
+        const d = pointToSegmentDist(wx, wy, list[i]);
+        if (d <= bestD) {
+          bestD = d;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    }
+
+    function canvasEventToWorld(ev) {
+      const canvas = document.getElementById("previewCanvas");
+      const rect = canvas.getBoundingClientRect();
+      const cx = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width;
+      const cy = ((ev.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height;
+      const halfM = getHalfM();
+      const worldHalf = halfM + 1.85;
+      const pad = 36;
+      const scale = (Math.min(canvas.width, canvas.height) - pad * 2) / (worldHalf * 2);
+      const rawX = (cx - canvas.width * 0.5) / scale;
+      const rawY = (canvas.height * 0.5 - cy) / scale;
+      const lim = Math.round((halfM - 0.30) * 4) / 4;
+      return [
+        Math.max(-lim, Math.min(lim, snapQuarter(rawX))),
+        Math.max(-lim, Math.min(lim, snapQuarter(rawY))),
+      ];
+    }
+
+    function initCanvasEditor() {
+      const canvas = document.getElementById("previewCanvas");
+
+      canvas.addEventListener("pointerdown", (ev) => {
+        const [wx, wy] = canvasEventToWorld(ev);
+        pointerWorld = [wx, wy];
+
+        if (editMode === "wall" || editMode === "obstacle") {
+          canvas.setPointerCapture(ev.pointerId);
+          dragStartWorld = [wx, wy];
+          drawPreview();
+        } else if (editMode === "erase") {
+          const fd = getActiveFloorData();
+          const idx = findNearestSegmentIndex(wx, wy, 0.65);
+          if (idx >= 0) {
+            fd.walls.splice(idx, 1);
+            hoveredEraseIdx = -1;
+            isUserGeneratedSpec = true;
+            drawPreview();
+            setStatus(`Erased segment #${idx + 1} on Floor ${fd.floor} (${fd.walls.length} segments left).`);
+          }
+        } else if (editMode === "dyn") {
+          currentSpec.dynamic_obstacle_xy = [wx, wy];
+          isUserGeneratedSpec = true;
+          drawPreview();
+          setStatus(`Placed DYN patrol anchor at (${wx.toFixed(2)}m, ${wy.toFixed(2)}m).`);
+        } else if (editMode === "surv") {
+          const flCur = getActiveEditFloorNum();
+          if (flCur === 1) {
+            const halfM = getHalfM();
+            const maxS = Math.max(1, Math.min(6, parseInt(document.getElementById("numSurvs").value || "3", 10) || 3));
+            if (!Array.isArray(currentSpec.custom_survivors)) {
+              currentSpec.custom_survivors = defaultPreviewTriage(halfM).survivors.slice(0, maxS);
+            }
+            const nextIdx = (currentSpec._survCursor || 0) % maxS;
+            currentSpec._survCursor = nextIdx + 1;
+            currentSpec.custom_survivors[nextIdx] = {
+              id: `SURV-${nextIdx + 1}`,
+              x: wx,
+              y: wy,
+              signature: "Custom Thermal / Acoustic Signature",
+            };
+            isUserGeneratedSpec = true;
+            drawPreview();
+            setStatus(`Placed SURV-${nextIdx + 1} on Floor 1 at (${wx.toFixed(2)}m, ${wy.toFixed(2)}m).`);
+          } else {
+            const u = ensureUpperFloorEntry(flCur);
+            const nextIdx = (u._survCursor || 0) % 3;
+            u._survCursor = nextIdx + 1;
+            u.survivors[nextIdx] = {
+              id: `F${flCur}-SURV-${nextIdx + 1}`,
+              x: wx,
+              y: wy,
+              floor: flCur,
+              signature: `L${flCur} Custom Thermal`,
+              discovered: false,
+              status: "hidden",
+              health_pct: 85.0,
+              triage_level: "urgent",
+            };
+            isUserGeneratedSpec = true;
+            drawPreview();
+            setStatus(`Placed F${flCur}-SURV-${nextIdx + 1} on Floor ${flCur} at (${wx.toFixed(2)}m, ${wy.toFixed(2)}m).`);
+          }
+        } else if (editMode === "haz") {
+          const maxH = Math.max(1, Math.min(4, parseInt(document.getElementById("numHazs").value || "1", 10) || 1));
+          if (!Array.isArray(currentSpec.custom_hazards)) currentSpec.custom_hazards = [];
+          const nextH = (currentSpec._hazCursor || 0) % maxH;
+          currentSpec._hazCursor = nextH + 1;
+          currentSpec.custom_hazards[nextH] = {
+            id: `HAZ-${nextH + 1}`,
+            x: wx,
+            y: wy,
+            base_radius_m: 0.45,
+          };
+          isUserGeneratedSpec = true;
+          drawPreview();
+          setStatus(`Placed HAZ-${nextH + 1} gas plume at (${wx.toFixed(2)}m, ${wy.toFixed(2)}m).`);
+        } else if (editMode === "entrance") {
+          const halfM = getHalfM();
+          const dWest = Math.abs(wx - (-halfM));
+          const dEast = Math.abs(wx - halfM);
+          const dSouth = Math.abs(wy - (-halfM));
+          const dNorth = Math.abs(wy - halfM);
+          const minD = Math.min(dWest, dEast, dSouth, dNorth);
+          let edge = "west";
+          let off = wy;
+          if (minD === dEast) { edge = "east"; off = wy; }
+          else if (minD === dSouth) { edge = "south"; off = wx; }
+          else if (minD === dNorth) { edge = "north"; off = wx; }
+          const maxOff = Math.max(0, halfM - 1.75);
+          const clampedOff = Math.round(Math.max(-maxOff, Math.min(maxOff, off)) * 5) / 5;
+          document.getElementById("entryEdge").value = edge;
+          document.getElementById("entryOffset").value = clampedOff.toFixed(1);
+          drawPreview();
+          setStatus(`Moved Command Bay Entrance to ${edge.toUpperCase()} edge (offset ${clampedOff.toFixed(1)}m).`);
+        }
+      });
+
+      canvas.addEventListener("pointermove", (ev) => {
+        const [wx, wy] = canvasEventToWorld(ev);
+        pointerWorld = [wx, wy];
+        document.getElementById("coordReadout").textContent = `(${wx.toFixed(2)}m, ${wy.toFixed(2)}m)`;
+
+        if (editMode === "erase") {
+          const nextHover = findNearestSegmentIndex(wx, wy, 0.65);
+          if (nextHover !== hoveredEraseIdx) {
+            hoveredEraseIdx = nextHover;
+            drawPreview();
+          }
+        } else if (dragStartWorld) {
+          drawPreview();
+        }
+      });
+
+      canvas.addEventListener("pointerup", (ev) => {
+        if (!dragStartWorld) return;
+        const [wx, wy] = canvasEventToWorld(ev);
+        const [sx, sy] = dragStartWorld;
+        dragStartWorld = null;
+        try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+
+        const len = Math.hypot(wx - sx, wy - sy);
+        if (len >= 0.30) {
+          const fd = getActiveFloorData();
+          const isObs = editMode === "obstacle";
+          fd.walls.push({
+            x1: sx,
+            y1: sy,
+            x2: wx,
+            y2: wy,
+            thickness: isObs ? 0.28 : 0.24,
+            kind: isObs ? "obstacle" : "wall",
+          });
+          isUserGeneratedSpec = true;
+          setStatus(`Added ${isObs ? "obstacle" : "wall"} on Floor ${fd.floor} (${sx.toFixed(2)}, ${sy.toFixed(2)}) → (${wx.toFixed(2)}, ${wy.toFixed(2)}) [${fd.walls.length} total].`);
+        }
+        drawPreview();
+      });
+    }
+
+    function setStatus(msg, isErr = false) {
+      const el = document.getElementById("statusMsg");
+      el.style.color = isErr ? "#fb7185" : "#38bdf8";
+      el.textContent = formatErrorDetail(msg, "");
+    }
+
+    function setSize(h) {
+      document.getElementById("halfSize").value = Number(h).toFixed(1);
+      onHalfSizeInput();
+    }
+
+    function onHalfSizeInput() {
+      const raw = parseFloat(document.getElementById("halfSize").value);
+      if (Number.isNaN(raw)) return;
+      const clamped = Math.max(2.5, Math.min(35.0, raw));
+      if (!isUserGeneratedSpec) {
+        currentSpec = buildArchitecturalCompound(clamped, document.getElementById("promptInput").value);
+        document.getElementById("mapTitle").textContent = currentSpec.title;
+        document.getElementById("mapRationale").textContent = currentSpec.rationale;
+      }
+      drawPreview();
+    }
+
+    function applyPromptPreset(text) {
+      document.getElementById("promptInput").value = text;
+      const seed = Math.floor(1000 + Math.random() * 990000);
+      const sInp = document.getElementById("seedInput");
+      if (sInp) sInp.value = seed;
+      generateMap(seed);
+    }
+
+    function getEntrancePayload() {
+      const halfM = getHalfM();
+      const rawDoor = parseFloat(document.getElementById("doorWidth").value || "2.40");
+      const minDoor = halfM >= 45 ? 4.2 : (halfM >= 30 ? 3.4 : 2.2);
+      const effDoor = Math.max(minDoor, Number.isNaN(rawDoor) ? 2.4 : rawDoor);
+      const effBayW = Math.max(2.8, effDoor + 1.2);
+      const effBayD = Math.max(1.4, Math.min(3.6, halfM * 0.075));
+      return {
+        edge: document.getElementById("entryEdge").value,
+        offset_m: parseFloat(document.getElementById("entryOffset").value || "0"),
+        bay_depth_m: Number(effBayD.toFixed(2)),
+        bay_width_m: Number(effBayW.toFixed(2)),
+        door_width_m: Number(effDoor.toFixed(2)),
+      };
+    }
+
+    function getEntityCounts() {
+      const nS = Math.max(0, Math.min(6, parseInt(document.getElementById("numSurvs").value || "3", 10)));
+      const nH = Math.max(0, Math.min(4, parseInt(document.getElementById("numHazs").value || "1", 10)));
+      const dynOn = document.getElementById("enableDyn").value !== "0";
+      return {
+        num_survivors: Number.isNaN(nS) ? 3 : nS,
+        num_hazards: Number.isNaN(nH) ? 1 : nH,
+        enable_dynamic: dynOn,
+      };
+    }
+
+    function onEntityCountsChange() {
+      const halfM = getHalfM();
+      const lim = Math.max(1.2, halfM - 1.2);
+      const { num_survivors, num_hazards, enable_dynamic } = getEntityCounts();
+      const sPts = [
+        [lim * 0.72, lim * 0.62], [lim * 0.64, -lim * 0.68], [-lim * 0.18, lim * 0.75],
+        [-lim * 0.62, -lim * 0.62], [lim * 0.16, -lim * 0.78], [-lim * 0.68, lim * 0.58],
+      ];
+      const curS = Array.isArray(currentSpec.custom_survivors) ? currentSpec.custom_survivors.slice(0, num_survivors) : [];
+      while (curS.length < num_survivors) {
+        const k = curS.length;
+        curS.push({ id: `SURV-${k + 1}`, x: Math.round(sPts[k][0] * 100) / 100, y: Math.round(sPts[k][1] * 100) / 100 });
+      }
+      currentSpec.custom_survivors = curS;
+
+      const hPts = [
+        [-lim * 0.42, -lim * 0.28], [lim * 0.32, lim * 0.26], [-lim * 0.25, lim * 0.35], [lim * 0.24, -lim * 0.36],
+      ];
+      const curH = Array.isArray(currentSpec.custom_hazards) ? currentSpec.custom_hazards.slice(0, num_hazards) : [];
+      while (curH.length < num_hazards) {
+        const k = curH.length;
+        curH.push({ id: `HAZ-${k + 1}`, x: Math.round(hPts[k][0] * 100) / 100, y: Math.round(hPts[k][1] * 100) / 100, base_radius_m: 0.45 });
+      }
+      currentSpec.custom_hazards = curH;
+      if (!enable_dynamic) {
+        currentSpec.dynamic_obstacle_xy = [];
+      } else if (!Array.isArray(currentSpec.dynamic_obstacle_xy) || currentSpec.dynamic_obstacle_xy.length < 2) {
+        currentSpec.dynamic_obstacle_xy = [Math.round(lim * 0.35 * 100) / 100, Math.round(-lim * 0.08 * 100) / 100];
+      }
+      drawPreview();
+    }
+
+    async function generateMap(seedOverride = null) {
+      const btn = document.getElementById("btnGen");
+      btn.disabled = true;
+      setStatus(seedOverride !== null ? `Generating procedural Seed #${seedOverride}...` : "Generating architectural compound layout...");
+      try {
+        const halfM = getHalfM();
+        document.getElementById("halfSize").value = halfM;
+        const counts = getEntityCounts();
+
+        const numFloors = Math.max(1, Math.min(4, parseInt(document.getElementById("numFloors")?.value || "2", 10) || 2));
+        const body = {
+          prompt: document.getElementById("promptInput").value || "Procedural compound",
+          half_size_m: halfM,
+          entrance_edge: document.getElementById("entryEdge").value,
+          entrance_offset_m: parseFloat(document.getElementById("entryOffset").value || "0"),
+          damage_mode: document.getElementById("damageMode")?.value || "earthquake",
+          time_of_day: document.getElementById("timeOfDay")?.value || "day",
+          num_floors: numFloors,
+          ...counts,
+        };
+        if (seedOverride !== null) {
+          body.seed = Number(seedOverride);
+        }
+        const res = await fetch("/api/map/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(formatErrorDetail(data.detail, "Generation failed"));
+        intactViewOn = false;
+        updateIntactBtn();
+        currentSpec = data.spec;
+        isUserGeneratedSpec = true;
+        document.getElementById("mapTitle").textContent = currentSpec.title;
+        document.getElementById("mapRationale").textContent = currentSpec.rationale;
+        const pIn = document.getElementById("promptInput");
+        if (pIn) pIn.value = currentSpec.rationale || currentSpec.title || "";
+        if (typeof syncStudioFloorTabs === "function") syncStudioFloorTabs();
+        renderScorecard(currentSpec.scorecard);
+        drawPreview();
+        await loadHistory();
+        setStatus(`Generated "${currentSpec.title}" (${currentSpec.walls.length} segments). Edit on canvas or click Apply.`);
+      } catch (err) {
+        setStatus(err && err.message ? err.message : formatErrorDetail(err, "Generation failed"), true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function randomizeSeedMap() {
+      const seed = Math.floor(1000 + Math.random() * 990000);
+      document.getElementById("seedInput").value = seed;
+      generateMap(seed);
+    }
+
+    function generateSeedMap() {
+      const raw = parseInt(document.getElementById("seedInput").value || "4201", 10);
+      const seed = Number.isNaN(raw) ? 4201 : Math.max(1, Math.min(999999999, raw));
+      document.getElementById("seedInput").value = seed;
+      generateMap(seed);
+    }
+
+    async function importFloorplanImage() {
+      const fileInput = document.getElementById("floorplanFile");
+      if (!fileInput.files || !fileInput.files[0]) {
+        setStatus("Select a PNG/JPG floorplan image first.", true);
+        return;
+      }
+      const btn = document.getElementById("btnImg");
+      btn.disabled = true;
+      setStatus("Extracting walls from floorplan image...");
+      try {
+        const halfM = getHalfM();
+        document.getElementById("halfSize").value = halfM;
+
+        const file = fileInput.files[0];
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        const body = {
+          image_data_url: dataUrl,
+          half_size_m: halfM,
+          entrance_edge: document.getElementById("entryEdge").value,
+          entrance_offset_m: parseFloat(document.getElementById("entryOffset").value || "0"),
+          title: file.name.replace(/\.[^.]+$/, "")
+        };
+        const res = await fetch("/api/map/from-image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(formatErrorDetail(data.detail, "Image conversion failed"));
+        currentSpec = data.spec;
+        isUserGeneratedSpec = true;
+        document.getElementById("mapTitle").textContent = currentSpec.title;
+        document.getElementById("mapRationale").textContent = currentSpec.rationale;
+        drawPreview();
+        await loadHistory();
+        setStatus(`Imported ${currentSpec.walls.length} snapped walls from image. Click Apply to run.`);
+      } catch (err) {
+        setStatus(err && err.message ? err.message : formatErrorDetail(err, "Image conversion failed"), true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function applyMap() {
+      const btn = document.getElementById("btnApply");
+      btn.disabled = true;
+      setStatus("Applying arena and resetting blind discovery...");
+      try {
+        const halfM = getHalfM();
+        document.getElementById("halfSize").value = halfM;
+
+        const numRobots = Math.max(1, Math.min(16, parseInt(document.getElementById("numRobots")?.value || "10", 10) || 10));
+        const rawIds = document.getElementById("faultIds").value.split(",");
+        const faultRobotIds = rawIds
+          .map((s) => parseInt(s.trim(), 10))
+          .filter((n) => !Number.isNaN(n) && n >= 0 && n < numRobots);
+
+        const numFloorsApply = Math.max(1, Math.min(4, parseInt(document.getElementById("numFloors")?.value || String(currentSpec.num_floors || 2), 10) || 2));
+        const cleanSpec = {
+          title: currentSpec.title || "Custom Tactical Compound",
+          rationale: currentSpec.rationale || "Custom authored tactical arena.",
+          dynamic_obstacle_xy: currentSpec.dynamic_obstacle_xy || [0, 0],
+          walls: currentSpec.walls || [],
+          custom_survivors: currentSpec.custom_survivors || null,
+          custom_hazards: currentSpec.custom_hazards || null,
+          rooms: Array.isArray(currentSpec.rooms) ? currentSpec.rooms : [],
+          scorecard: currentSpec.scorecard || null,
+          damage_mode: currentSpec.damage_mode || (document.getElementById("damageMode")?.value || "earthquake"),
+          time_of_day: currentSpec.time_of_day || (document.getElementById("timeOfDay")?.value || "day"),
+          building_type: currentSpec.building_type || "compound",
+          environment_type: currentSpec.environment_type || "building",
+          terrain_id: currentSpec.terrain_id || null,
+          terrain_props: Array.isArray(currentSpec.terrain_props) ? currentSpec.terrain_props : [],
+          num_floors: numFloorsApply,
+          floor1_title: currentSpec.floor1_title || "Level 1 · Ground",
+          stairs: Array.isArray(currentSpec.stairs) ? currentSpec.stairs : [],
+          upper_floors: Array.isArray(currentSpec.upper_floors) ? currentSpec.upper_floors : [],
+        };
+
+        const counts = getEntityCounts();
+        const body = {
+          spec: cleanSpec,
+          half_size_m: halfM,
+          entrance: getEntrancePayload(),
+          target_coverage_pct: parseFloat(document.getElementById("targetCov").value || "95.0"),
+          fault_mode: document.getElementById("faultMode").value,
+          fault_robot_ids: faultRobotIds,
+          num_robots: numRobots,
+          num_floors: numFloorsApply,
+          ...counts,
+        };
+        const res = await fetch("/api/map/apply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(formatErrorDetail(data.detail, "Apply failed"));
+        setStatus(`Applied "${data.map.title}" (v${data.map.map_version} · ${(halfM * 2).toFixed(1)}m × ${(halfM * 2).toFixed(1)}m, ${data.map.walls_count} walls). Live Map & 3D Isaac Sim hot-reloaded!`);
+      } catch (err) {
+        setStatus(err && err.message ? err.message : formatErrorDetail(err, "Apply failed"), true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loadHistory() {
+      try {
+        const res = await fetch("/api/map/history");
+        const data = await res.json();
+        const wrap = document.getElementById("historyList");
+        wrap.innerHTML = "";
+        (data.maps || []).forEach((item, idx) => {
+          const div = document.createElement("div");
+          div.className = "history-item";
+          const title = (item.spec && item.spec.title) || `Map ${idx + 1}`;
+          const h = item.half_size_m || 15.0;
+          const edge = (item.entrance && item.entrance.edge) || "west";
+          div.innerHTML = `
+            <div>
+              <div><strong>${title}</strong></div>
+              <div class="history-meta">${(h * 2).toFixed(1)}m · ${edge.toUpperCase()} · ${(item.spec.walls || []).length} walls</div>
+            </div>
+          `;
+          const btn = document.createElement("button");
+          btn.className = "btn-load";
+          btn.textContent = "Load";
+          btn.onclick = () => {
+            currentSpec = JSON.parse(JSON.stringify(item.spec));
+            isUserGeneratedSpec = true;
+            document.getElementById("halfSize").value = h;
+            if (item.entrance) {
+              document.getElementById("entryEdge").value = item.entrance.edge || "west";
+              document.getElementById("entryOffset").value = item.entrance.offset_m || 0;
+              document.getElementById("doorWidth").value = item.entrance.door_width_m || 2.2;
+            }
+            document.getElementById("mapTitle").textContent = currentSpec.title;
+            document.getElementById("mapRationale").textContent = currentSpec.rationale || "";
+            drawPreview();
+            setStatus(`Loaded "${currentSpec.title}" into studio editor.`);
+          };
+          div.appendChild(btn);
+          wrap.appendChild(div);
+        });
+      } catch (_) {}
+    }
+
+    function drawPreview() {
+      const canvas = document.getElementById("previewCanvas");
+      const ctx = canvas.getContext("2d");
+      const halfM = getHalfM();
+      const worldHalf = halfM + 1.85;
+      const nfSpec = Math.max(1, Math.min(4, Number(currentSpec.num_floors || document.getElementById("numFloors")?.value || 2)));
+      syncStudioFloorBtns(nfSpec);
+      const spanLabel = halfM >= 500 ? `${((halfM * 2) / 1000).toFixed(2)} km × ${((halfM * 2) / 1000).toFixed(2)} km` : `${(halfM * 2).toFixed(1)}m × ${(halfM * 2).toFixed(1)}m`;
+      document.getElementById("arenaDimLabel").textContent = `Arena: ${spanLabel} · ${nfSpec}F (${(currentSpec.walls || []).length} segs)`;
+
+      if (studioViewMode === "3d" && editMode === "view") {
+        const vp = ensureStudio3D();
+        if (vp) {
+          const floors3D = [
+            {
+              floor: 1,
+              title: currentSpec.floor1_title || "Level 1 · Ground",
+              discovered: true,
+              walls: currentSpec.walls || [],
+              rooms: currentSpec.rooms || [],
+              survivors: ((currentSpec.custom_survivors && currentSpec.custom_survivors.length) ? currentSpec.custom_survivors : (currentSpec.survivors || [])).map((s) => ({ ...s, discovered: true })),
+            },
+          ];
+          for (const uf of (currentSpec.upper_floors || [])) {
+            floors3D.push({
+              floor: Number(uf.floor || 2),
+              title: uf.title || `Level ${uf.floor}`,
+              discovered: true,
+              walls: uf.walls || [],
+              rooms: uf.rooms || [],
+              survivors: (uf.survivors || []).map((s) => ({ ...s, discovered: true })),
+            });
+          }
+          vp.state.viewFloor = studioFloorFocus;
+          vp.render({
+            arenaHalf: halfM,
+            worldHalf,
+            numFloors: nfSpec,
+            floors: floors3D,
+            stairs: Array.isArray(currentSpec.stairs) ? currentSpec.stairs : [],
+            robots: [],
+            hazards: ((currentSpec.custom_hazards && currentSpec.custom_hazards.length) ? currentSpec.custom_hazards : (currentSpec.hazards || [])).map((h) => ({ ...h, discovered: true })),
+            entrance: getEntrancePayload(),
+            dynamicXy: currentSpec.dynamic_obstacle_xy || null,
+            environmentType: currentSpec.environment_type || "building",
+            terrainProps: Array.isArray(currentSpec.terrain_props) ? currentSpec.terrain_props : [],
+            isBlueprint: true,
+          });
+          return;
+        }
+      }
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const pad = 36;
+      const scale = (Math.min(w, h) - pad * 2) / (worldHalf * 2);
+
+      const toPx = (x, y) => [
+        w * 0.5 + x * scale,
+        h * 0.5 - y * scale
+      ];
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#050811";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+      ctx.lineWidth = 1;
+      const stepG = halfM >= 40 ? 10 : (halfM >= 25 ? 5 : (halfM >= 12 ? 2.5 : (halfM >= 7 ? 2 : 1)));
+      const startG = Math.ceil(-worldHalf / stepG) * stepG;
+      for (let g = startG; g <= worldHalf; g += stepG) {
+        const [x0, y0] = toPx(g, -worldHalf);
+        const [x1, y1] = toPx(g, worldHalf);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+
+        const [hx0, hy0] = toPx(-worldHalf, g);
+        const [hx1, hy1] = toPx(worldHalf, g);
+        ctx.beginPath(); ctx.moveTo(hx0, hy0); ctx.lineTo(hx1, hy1); ctx.stroke();
+      }
+
+      // 2D Blueprint Editor renders the SELECTED floor (F1, F2, F3, or F4 — NOT always F1!)
+      const fl2d = getActiveEditFloorNum();
+      const fd2d = getActiveFloorData(fl2d);
+
+      // Unified 2D Terrain & Mega City Props (roads, rivers, parks, plazas, water pools, scorch trenches, solid roofs)
+      if (fl2d === 1 && Array.isArray(currentSpec.terrain_props) && currentSpec.terrain_props.length) {
+        for (const tp of currentSpec.terrain_props) {
+          if (tp.kind === "water_pool" || tp.kind === "park" || tp.kind === "plaza") {
+            const [cx, cy] = toPx(Number(tp.x || 0), Number(tp.y || 0));
+            const rPx = Math.max(4, Number(tp.radius_m ?? tp.radius ?? 4) * scale);
+            ctx.save();
+            ctx.beginPath(); ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+            if (tp.kind === "water_pool") { ctx.fillStyle = "rgba(14,165,233,0.34)"; ctx.strokeStyle = "rgba(56,189,248,0.8)"; }
+            else if (tp.kind === "park") { ctx.fillStyle = "rgba(16,185,129,0.28)"; ctx.strokeStyle = "rgba(52,211,153,0.75)"; }
+            else { ctx.fillStyle = "rgba(148,163,184,0.18)"; ctx.strokeStyle = "rgba(203,213,225,0.45)"; }
+            ctx.lineWidth = 1.4; ctx.fill(); ctx.stroke();
+            ctx.restore();
+          } else if (tp.kind === "road" || tp.kind === "river" || tp.kind === "scorch_trench") {
+            const [x0, y0] = toPx(Number(tp.x1 || 0), Number(tp.y1 || 0));
+            const [x1, y1] = toPx(Number(tp.x2 || 0), Number(tp.y2 || 0));
+            const wPx = Math.max(4, Number(tp.width_m ?? tp.width ?? 4) * scale);
+            ctx.save();
+            ctx.strokeStyle = tp.kind === "river" ? "rgba(14,165,233,0.44)" : (tp.kind === "scorch_trench" ? "rgba(120,53,15,0.52)" : "rgba(71,85,105,0.42)");
+            ctx.lineWidth = wPx; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+            ctx.restore();
+          } else if (tp.kind === "roof_poly" && Array.isArray(tp.pts) && tp.pts.length >= 3) {
+            ctx.save();
+            ctx.beginPath();
+            tp.pts.forEach((pt, idx) => {
+              const [px, py] = toPx(Number(pt[0]), Number(pt[1]));
+              if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            });
+            ctx.closePath();
+            ctx.fillStyle = tp.color || "rgba(51,65,85,0.75)";
+            ctx.globalAlpha = 0.55;
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+
+      // Architectural Room Zones & Fitted High-Contrast Labels
+      if (Array.isArray(fd2d.rooms)) {
+        const entPts = []
+          .concat(fd2d.survivors || [])
+          .concat(fl2d === 1 ? (currentSpec.custom_hazards || []) : []);
+        for (const rm of fd2d.rooms) {
+          const xL = rm.x1 != null ? rm.x1 : (Array.isArray(rm.bounds) ? rm.bounds[0] : -2);
+          const xR = rm.x2 != null ? rm.x2 : (Array.isArray(rm.bounds) ? rm.bounds[1] : 2);
+          const yLo = rm.y1 != null ? rm.y1 : (Array.isArray(rm.bounds) ? rm.bounds[2] : -2);
+          const yHi = rm.y2 != null ? rm.y2 : (Array.isArray(rm.bounds) ? rm.bounds[3] : 2);
+          const [rx0, ry0] = toPx(xL, yHi);
+          const [rx1, ry1] = toPx(xR, yLo);
+          const rw = rx1 - rx0;
+          const rh = ry1 - ry0;
+          if (rw <= 2 || rh <= 2) continue;
+          ctx.fillStyle = rm.sealed ? "rgba(244, 63, 94, 0.08)" : "rgba(56, 189, 248, 0.035)";
+          ctx.fillRect(rx0, ry0, rw, rh);
+          let [rcx, rcy] = toPx(rm.cx, rm.cy);
+          for (const ep of entPts) {
+            if (ep && Math.hypot(Number(ep.x) - Number(rm.cx), Number(ep.y) - Number(rm.cy)) < Math.max(3.0, halfM * 0.12)) {
+              rcy -= 16;
+              break;
+            }
+          }
+          const rawLbl = String(rm.label || rm.name || "").trim();
+          if (!rawLbl) continue;
+          const fullTxt = rm.sealed ? `${rawLbl} [SEALED]` : rawLbl;
+          const maxW = Math.max(44, Math.abs(rw) - 10);
+          ctx.save();
+          ctx.font = `600 ${halfM >= 45 ? 8.5 : 9.5}px Inter, Segoe UI, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          const drawW = Math.min(maxW, ctx.measureText(fullTxt).width);
+          ctx.fillStyle = "rgba(7, 11, 19, 0.78)";
+          ctx.fillRect(rcx - drawW * 0.5 - 4, rcy - 7, drawW + 8, 14);
+          ctx.fillStyle = rm.sealed ? "#fda4af" : "rgba(203, 213, 225, 0.85)";
+          ctx.fillText(fullTxt, rcx, rcy, maxW);
+          ctx.restore();
+        }
+      }
+
+      const [bx0, by0] = toPx(-halfM, halfM);
+      const [bx1, by1] = toPx(halfM, -halfM);
+      ctx.strokeStyle = "#fb923c";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
+
+      const ent = getEntrancePayload();
+      const bayW = ent.bay_width_m || 2.8;
+      const bayD = ent.bay_depth_m || 1.4;
+      const doorW = ent.door_width_m || 2.2;
+      const maxOff = Math.max(0, halfM - bayW * 0.5 - 0.25);
+      const off = Math.max(-maxOff, Math.min(maxOff, ent.offset_m || 0));
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.2;
+      let pTopLeft, pBotRight, d1, d2;
+      if (ent.edge === "west") {
+        pTopLeft = toPx(-halfM - bayD, off + bayW * 0.5);
+        pBotRight = toPx(-halfM, off - bayW * 0.5);
+        d1 = toPx(-halfM, off - doorW * 0.5);
+        d2 = toPx(-halfM, off + doorW * 0.5);
+      } else if (ent.edge === "east") {
+        pTopLeft = toPx(halfM, off + bayW * 0.5);
+        pBotRight = toPx(halfM + bayD, off - bayW * 0.5);
+        d1 = toPx(halfM, off - doorW * 0.5);
+        d2 = toPx(halfM, off + doorW * 0.5);
+      } else if (ent.edge === "south") {
+        pTopLeft = toPx(off - bayW * 0.5, -halfM);
+        pBotRight = toPx(off + bayW * 0.5, -halfM - bayD);
+        d1 = toPx(off - doorW * 0.5, -halfM);
+        d2 = toPx(off + doorW * 0.5, -halfM);
+      } else {
+        pTopLeft = toPx(off - bayW * 0.5, halfM + bayD);
+        pBotRight = toPx(off + bayW * 0.5, halfM);
+        d1 = toPx(off - doorW * 0.5, halfM);
+        d2 = toPx(off + doorW * 0.5, halfM);
+      }
+      ctx.strokeRect(pTopLeft[0], pTopLeft[1], pBotRight[0] - pTopLeft[0], pBotRight[1] - pTopLeft[1]);
+
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(d1[0], d1[1]);
+      ctx.lineTo(d2[0], d2[1]);
+      ctx.stroke();
+
+      // Draw Staircase Landing Pads on this floor in 2D Edit mode
+      for (const stObj of (currentSpec.stairs || [])) {
+        if (Number(stObj.from_floor) === fl2d && Array.isArray(stObj.bot_xy)) {
+          const [sx, sy] = toPx(Number(stObj.bot_xy[0]), Number(stObj.bot_xy[1]));
+          const sw = Math.max(14, Number(stObj.width_m || 2.0) * scale);
+          ctx.fillStyle = "rgba(52, 211, 153, 0.22)";
+          ctx.strokeStyle = "#34d399";
+          ctx.lineWidth = 2;
+          ctx.fillRect(sx - sw * 0.5, sy - sw * 0.5, sw, sw);
+          ctx.strokeRect(sx - sw * 0.5, sy - sw * 0.5, sw, sw);
+          ctx.fillStyle = "#6ee7b7"; ctx.font = "700 9px Consolas, monospace";
+          ctx.fillText(`STAIRS ↑F${stObj.to_floor}`, sx - 24, sy - sw * 0.5 - 4);
+        }
+        if (Number(stObj.to_floor) === fl2d && Array.isArray(stObj.top_xy)) {
+          const [tx, ty] = toPx(Number(stObj.top_xy[0]), Number(stObj.top_xy[1]));
+          const sw = Math.max(14, Number(stObj.width_m || 2.0) * scale);
+          ctx.fillStyle = "rgba(167, 139, 250, 0.22)";
+          ctx.strokeStyle = "#c4b5fd";
+          ctx.lineWidth = 2;
+          ctx.fillRect(tx - sw * 0.5, ty - sw * 0.5, sw, sw);
+          ctx.strokeRect(tx - sw * 0.5, ty - sw * 0.5, sw, sw);
+          ctx.fillStyle = "#ddd6fe"; ctx.font = "700 9px Consolas, monospace";
+          ctx.fillText(`STAIRS ↓F${stObj.from_floor}`, tx - 24, ty - sw * 0.5 - 4);
+        }
+      }
+
+      const wallCol2d = fl2d === 1 ? "#38bdf8" : (fl2d === 2 ? "#34d399" : (fl2d === 3 ? "#f59e0b" : "#a78bfa"));
+      (fd2d.walls || []).forEach((seg, idx) => {
+        const [p1x, p1y] = toPx(seg.x1, seg.y1);
+        const [p2x, p2y] = toPx(seg.x2, seg.y2);
+        const isObs = seg.kind === "obstacle";
+        const isEraseHover = editMode === "erase" && idx === hoveredEraseIdx;
+        ctx.strokeStyle = isEraseHover ? "#f43f5e" : (isObs ? "#fb923c" : wallCol2d);
+        ctx.lineWidth = Math.max(2.5, Math.min(8, (seg.thickness || 0.22) * scale)) + (isEraseHover ? 2.5 : 0);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(p1x, p1y);
+        ctx.lineTo(p2x, p2y);
+        ctx.stroke();
+      });
+
+      // Top-left 2D Floor Editing Badge (auto-sized so text never clips!)
+      const badgeTxt2d = `2D EDIT · F${fl2d}: ${String(fd2d.title || "Floor " + fl2d)} (${(fd2d.walls || []).length}w)`;
+      ctx.font = "700 10px Consolas, monospace";
+      const bw2d = Math.min(canvas.width - 24, ctx.measureText(badgeTxt2d).width + 16);
+      ctx.fillStyle = "rgba(9, 14, 26, 0.90)";
+      ctx.strokeStyle = wallCol2d;
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(10, 10, bw2d, 22);
+      ctx.strokeRect(10, 10, bw2d, 22);
+      ctx.fillStyle = wallCol2d;
+      ctx.fillText(badgeTxt2d, 16, 24, bw2d - 12);
+
+      if (dragStartWorld && pointerWorld && (editMode === "wall" || editMode === "obstacle")) {
+        const [sx, sy] = toPx(dragStartWorld[0], dragStartWorld[1]);
+        const [ex, ey] = toPx(pointerWorld[0], pointerWorld[1]);
+        ctx.save();
+        ctx.strokeStyle = editMode === "obstacle" ? "#fb923c" : "#7dd3fc";
+        ctx.setLineDash([6, 4]);
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const previewTriage = defaultPreviewTriage(halfM);
+      const survList = fl2d === 1
+        ? (Array.isArray(currentSpec.custom_survivors) ? currentSpec.custom_survivors : previewTriage.survivors)
+        : (Array.isArray(fd2d.survivors) ? fd2d.survivors : []);
+      const hazList = fl2d === 1
+        ? (Array.isArray(currentSpec.custom_hazards) ? currentSpec.custom_hazards : previewTriage.hazards)
+        : [];
+
+      for (const sv of survList) {
+        const [sx, sy] = toPx(sv.x, sv.y);
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(sx, sy, 7.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#34d399";
+        ctx.font = "700 10px Inter, Segoe UI, sans-serif";
+        ctx.fillText(sv.id, sx + 9, sy + 3);
+      }
+
+      for (const hz of hazList) {
+        const [hx, hy] = toPx(hz.x, hz.y);
+        const radPx = Math.max(8, Number(hz.base_radius_m || 0.45) * scale);
+        ctx.fillStyle = "rgba(250, 204, 21, 0.14)";
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(hx, hy, radPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#facc15";
+        ctx.font = "700 10px Inter, Segoe UI, sans-serif";
+        ctx.fillText(hz.id || "HAZ-1", hx + radPx + 4, hy + 3);
+      }
+
+      if (Array.isArray(currentSpec.dynamic_obstacle_xy) && currentSpec.dynamic_obstacle_xy.length >= 2) {
+        const rawDx = Number(currentSpec.dynamic_obstacle_xy[0]) || 0;
+        const rawDy = Number(currentSpec.dynamic_obstacle_xy[1]) || 0;
+        const [dx, dy] = toPx(rawDx, rawDy);
+        const patrolR = Math.max(10, Math.min(28, 0.45 * scale));
+
+        ctx.save();
+        ctx.strokeStyle = "rgba(251, 113, 133, 0.55)";
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(dx, dy, patrolR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = "#fb7185";
+        ctx.beginPath();
+        ctx.arc(dx, dy, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fda4af";
+        ctx.font = "700 11px Inter, Segoe UI, sans-serif";
+        ctx.fillText("DYN", dx + 9, dy + 4);
+      }
+    }
+
+    async function loadFlagshipGallery() {
+      const wrap = document.getElementById("flagshipGallery");
+      if (!wrap) return;
+      try {
+        const res = await fetch("/api/map/flagships");
+        const data = await res.json();
+        const items = data.flagships || [];
+        wrap.innerHTML = "";
+        for (const f of items) {
+          const sc = f.scorecard || {};
+          const card = document.createElement("div");
+          card.className = "flag-card";
+          card.innerHTML = `
+            <div>
+              <div class="flag-title">${f.title}</div>
+              <div class="flag-sub">${f.subtitle}</div>
+            </div>
+            <div class="flag-meta">
+              <span>${f.span_label} · ${sc.room_count || 0} rooms</span>
+              <span>Score ${sc.realism_score || 100}/100</span>
+            </div>
+            <div class="flag-actions">
+              <button type="button" class="btn-preset" onclick="loadFlagship('${f.id}', false)">Preview</button>
+              <button type="button" class="btn-sim-now" onclick="loadFlagship('${f.id}', true)">Simulate</button>
+            </div>
+          `;
+          wrap.appendChild(card);
+        }
+      } catch (_) {}
+    }
+
+    async function loadFlagship(flagshipId, autoApplyAndGo = false) {
+      setStatus(autoApplyAndGo ? `Deploying real-scale facility "${flagshipId}"...` : `Loading "${flagshipId}" into Studio...`);
+      try {
+        const counts = getEntityCounts();
+        const dmg = document.getElementById("damageMode")?.value || "";
+        const tod = document.getElementById("timeOfDay")?.value || "";
+        const qs = new URLSearchParams({
+          num_survivors: String(counts.num_survivors),
+          num_hazards: String(counts.num_hazards),
+          enable_dynamic: String(counts.enable_dynamic),
+        });
+        if (dmg) qs.set("damage_mode", dmg);
+        if (tod) qs.set("time_of_day", tod);
+
+        const res = await fetch(`/api/map/flagship/${encodeURIComponent(flagshipId)}?${qs.toString()}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(formatErrorDetail(data.detail, "Flagship load failed"));
+
+        intactViewOn = false;
+        updateIntactBtn();
+        currentSpec = data.spec;
+        isUserGeneratedSpec = true;
+        document.getElementById("halfSize").value = data.half_size_m;
+        if (data.entrance_edge) document.getElementById("entryEdge").value = data.entrance_edge;
+        document.getElementById("entryOffset").value = "0.0";
+        document.getElementById("mapTitle").textContent = currentSpec.title;
+        document.getElementById("mapRationale").textContent = currentSpec.rationale;
+        const pIn = document.getElementById("promptInput");
+        if (pIn) pIn.value = currentSpec.rationale || currentSpec.title || "";
+        if (typeof syncStudioFloorTabs === "function") syncStudioFloorTabs();
+        renderScorecard(currentSpec.scorecard);
+        drawPreview();
+
+        if (autoApplyAndGo) {
+          await applyMap();
+          window.location.href = "/";
+        } else {
+          setStatus(`Loaded "${currentSpec.title}" (${(data.half_size_m * 2).toFixed(0)}m × ${(data.half_size_m * 2).toFixed(0)}m). Customize or click Apply!`);
+          const pc = document.getElementById("previewCanvas");
+          if (pc && window.innerWidth < 1150) {
+            pc.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        }
+      } catch (err) {
+        setStatus(err && err.message ? err.message : "Failed to load flagship", true);
+      }
+    }
+
+    async function ensureCurrentSpecSynced() {
+      if (isUserGeneratedSpec && currentSpec) {
+        await applyMap();
+        isUserGeneratedSpec = false;
+      }
+    }
+
+    function showAnalysisBox(html) {
+      const box = document.getElementById("analysisOutput");
+      if (!box) return;
+      box.style.display = "block";
+      box.innerHTML = html;
+    }
+
+    async function runEntryOptimizer() {
+      const btn = document.getElementById("btnOptEntry");
+      btn.disabled = true;
+      showAnalysisBox("Simulating West / East / North / South entry portals...");
+      try {
+        await ensureCurrentSpecSynced();
+        const res = await fetch("/api/analysis/entry-points", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(formatErrorDetail(data.detail, "Entry optimization failed"));
+        const rows = (data.results || []).map((r, i) =>
+          `<tr><td><strong>${r.edge.toUpperCase()}</strong>${i === 0 ? " ★ BEST" : ""}</td><td>${r.reachable_cov_pct}%</td><td>${r.steps_to_80 ?? "--"}</td><td>${r.survivors_found}/${r.total_survivors}</td><td>${r.score}</td></tr>`
+        ).join("");
+        showAnalysisBox(
+          `<div style="display:flex;justify-content:space-between;align-items:center;"><strong>Recommended Entry: ${String(data.recommended_edge || "").toUpperCase()} EDGE</strong>` +
+          `<button type="button" class="btn-load" onclick="applyRecommendedEdge('${data.recommended_edge}')">Use Recommended Edge</button></div>` +
+          `<table><thead><tr><th>Edge</th><th>Reachable</th><th>Steps@80%</th><th>Survs Found</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table>`
+        );
+      } catch (err) {
+        showAnalysisBox(`<span style="color:#fda4af;">${err && err.message ? err.message : "Entry optimization failed"}</span>`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function applyRecommendedEdge(edge) {
+      const sel = document.getElementById("entryEdge");
+      if (sel && edge) {
+        sel.value = edge;
+        document.getElementById("entryOffset").value = "0.0";
+        drawPreview();
+        setStatus(`Updated Entry Edge to ${edge.toUpperCase()} — click Apply Map to deploy.`);
+      }
+    }
+
+    async function runFleetSizing() {
+      const btn = document.getElementById("btnFleetSize");
+      btn.disabled = true;
+      showAnalysisBox("Sweeping fleet sizes (2 to 16 rovers) on active building...");
+      try {
+        await ensureCurrentSpecSynced();
+        const res = await fetch("/api/analysis/fleet-sizing", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(formatErrorDetail(data.detail, "Fleet sizing failed"));
+        const rows = (data.curve || []).map((c) => {
+          const isRec = c.num_robots === data.recommended_robots;
+          const barW = Math.max(4, Math.min(100, c.reachable_cov_pct));
+          return `<tr><td><strong>${c.num_robots}${isRec ? " ★ OPTIMAL" : ""}</strong></td><td>${c.reachable_cov_pct}%</td><td>${c.steps_to_80 ?? "--"}</td><td><div style="width:110px;background:#0f172a;border-radius:3px;overflow:hidden;"><div style="width:${barW}%;height:7px;background:${isRec ? "#34d399" : "#38bdf8"};"></div></div></td></tr>`;
+        }).join("");
+        showAnalysisBox(
+          `<div style="display:flex;justify-content:space-between;align-items:center;"><strong>${data.summary}</strong>` +
+          `<button type="button" class="btn-load" onclick="document.getElementById('numRobots').value='${data.recommended_robots}';setStatus('Set fleet size to ${data.recommended_robots} robots.')">Set ${data.recommended_robots} Robots</button></div>` +
+          `<table><thead><tr><th>Robots</th><th>Reachable %</th><th>Steps@80%</th><th>Coverage Curve</th></tr></thead><tbody>${rows}</tbody></table>`
+        );
+      } catch (err) {
+        showAnalysisBox(`<span style="color:#fda4af;">${err && err.message ? err.message : "Fleet sizing failed"}</span>`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function exportSearchPlan() {
+      const btn = document.getElementById("btnSearchPlan");
+      btn.disabled = true;
+      try {
+        await ensureCurrentSpecSynced();
+        const res = await fetch("/api/report/search-plan", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(formatErrorDetail(data.detail, "Report export failed"));
+        showAnalysisBox(
+          `<strong>1-Page Pre-Incident Search Plan Generated:</strong> ` +
+          `<a href="${data.url}" target="_blank" style="color:#34d399;margin-left:8px;font-weight:700;">Open Printable Report / Save PDF</a>`
+        );
+        window.open(data.url, "_blank");
+      } catch (err) {
+        showAnalysisBox(`<span style="color:#fda4af;">${err && err.message ? err.message : "Report export failed"}</span>`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function hydrateLiveArenaPreview() {
+      try {
+        const res = await fetch("/api/map/ground-truth", { cache: "no-store" });
+        if (!res.ok) return;
+        const gt = await res.json();
+        if (gt && Array.isArray(gt.walls) && gt.walls.length && !isUserGeneratedSpec) {
+          const upperFromGt = Array.isArray(gt.floors)
+            ? gt.floors.filter((f) => Number(f.floor) >= 2).map((f) => ({
+                floor: Number(f.floor),
+                title: f.title || `Level ${f.floor}`,
+                walls: f.walls || [],
+                rooms: f.rooms || [],
+                survivors: f.survivors || [],
+              }))
+            : [];
+          currentSpec = {
+            title: gt.scenario || "Active Arena",
+            rationale: gt.rationale || "",
+            walls: gt.walls,
+            intact_walls: gt.walls,
+            rooms: gt.rooms || [],
+            scorecard: gt.scorecard || null,
+            dynamic_obstacle_xy: gt.dynamic_xy || [0, 0],
+            custom_survivors: gt.survivors || [],
+            custom_hazards: gt.hazards || [],
+            num_floors: Number(gt.num_floors || (1 + upperFromGt.length) || 2),
+            stairs: Array.isArray(gt.stairs) ? gt.stairs : [],
+            upper_floors: upperFromGt,
+          };
+          if (gt.arena_half_size_m) document.getElementById("halfSize").value = gt.arena_half_size_m;
+          if (gt.num_floors && document.getElementById("numFloors")) document.getElementById("numFloors").value = String(gt.num_floors);
+          if (gt.entrance && gt.entrance.edge) document.getElementById("entryEdge").value = gt.entrance.edge;
+          document.getElementById("mapTitle").textContent = currentSpec.title;
+          document.getElementById("mapRationale").textContent = currentSpec.rationale;
+          renderScorecard(currentSpec.scorecard || null);
+          drawPreview();
+        }
+      } catch (_) {}
+    }
+
+    let activeCityHalfM = 2500.0;
+    function setCityScaleKm(halfM) {
+      activeCityHalfM = Number(halfM || 2500.0);
+      document.getElementById("halfSize").value = activeCityHalfM;
+      for (const [id, v] of [["citySz1", 500], ["citySz2", 1250], ["citySz5", 2500]]) {
+        const el = document.getElementById(id);
+        if (el) el.className = (activeCityHalfM === v) ? "btn-gen" : "btn-preset";
+      }
+      setStatus(`Mega City scale set to ${((activeCityHalfM * 2) / 1000).toFixed(1)} km × ${((activeCityHalfM * 2) / 1000).toFixed(1)} km. Pick a district below!`);
+    }
+
+    function setStudioEnvMode(mode) {
+      const isTerr = mode === "terrain";
+      const isCity = mode === "city";
+      const isBldg = !isTerr && !isCity;
+      const bp = document.getElementById("buildingModePanel");
+      const tp = document.getElementById("outdoorTerrainPanel");
+      const cp = document.getElementById("megaCityPanel");
+      const bb = document.getElementById("btnModeBuilding");
+      const bt = document.getElementById("btnModeTerrain");
+      const bc = document.getElementById("btnModeCity");
+      if (bp) bp.style.display = isBldg ? "" : "none";
+      if (tp) tp.style.display = isTerr ? "" : "none";
+      if (cp) cp.style.display = isCity ? "" : "none";
+      if (bb) bb.className = isBldg ? "btn-gen" : "btn-preset";
+      if (bt) bt.className = isTerr ? "btn-gen" : "btn-preset";
+      if (bc) bc.className = isCity ? "btn-gen" : "btn-preset";
+      if (isTerr || isCity) {
+        const nfSel = document.getElementById("numFloors");
+        if (nfSel) nfSel.value = "1";
+      }
+    }
+
+    async function generateCityPreset(cityId) {
+      try {
+        const halfM = Number(activeCityHalfM || 2500.0);
+        const kmTxt = ((halfM * 2) / 1000).toFixed(1);
+        setStatus(`Generating ${kmTxt} km × ${kmTxt} km Mega City (${cityId.replace(/_/g, " ")})...`);
+        document.getElementById("halfSize").value = halfM;
+        const nfSel = document.getElementById("numFloors");
+        if (nfSel) nfSel.value = "1";
+        const res = await fetch("/api/map/city", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            city_id: cityId,
+            half_size_m: halfM,
+            num_survivors: 6,
+            num_hazards: 4,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Mega City generation failed");
+        currentSpec = data.spec;
+        isUserGeneratedSpec = true;
+        studioFloorFocus = 1;
+        document.getElementById("mapTitle").textContent = currentSpec.title;
+        document.getElementById("mapRationale").textContent = currentSpec.rationale;
+        if (typeof syncStudioFloorTabs === "function") syncStudioFloorTabs();
+        renderScorecard(currentSpec.scorecard || null);
+        drawPreview();
+        setStatus(`Generated "${currentSpec.title}" (${currentSpec.scorecard?.room_count || 0} buildings, ${(currentSpec.walls || []).length} walls). Click Apply Map!`);
+      } catch (err) {
+        setStatus(err && err.message ? err.message : "Mega City generation failed", true);
+      }
+    }
+
+    async function generateTerrainPreset(terrainId, defaultHalfM) {
+      try {
+        setStatus(`Generating ${terrainId.replace(/_/g, " ")} terrain...`);
+        const halfM = Number(defaultHalfM || 60);
+        document.getElementById("halfSize").value = halfM;
+        const nfSel = document.getElementById("numFloors");
+        if (nfSel) nfSel.value = "1";
+        const res = await fetch("/api/map/terrain", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            terrain_id: terrainId,
+            half_size_m: halfM,
+            entrance_edge: document.getElementById("entryEdge")?.value || "west",
+            num_survivors: Math.max(4, Number(document.getElementById("numSurvs")?.value || 5)),
+            num_hazards: Math.max(2, Number(document.getElementById("numHazs")?.value || 3)),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Terrain generation failed");
+        currentSpec = data.spec;
+        isUserGeneratedSpec = true;
+        studioFloorFocus = 1;
+        document.getElementById("mapTitle").textContent = currentSpec.title;
+        document.getElementById("mapRationale").textContent = currentSpec.rationale;
+        if (typeof syncStudioFloorTabs === "function") syncStudioFloorTabs();
+        renderScorecard(currentSpec.scorecard || null);
+        drawPreview();
+        setStatus(`Generated "${currentSpec.title}" (${(currentSpec.walls || []).length} organic terrain segments). Click Apply Map to launch live!`);
+      } catch (err) {
+        setStatus(err && err.message ? err.message : "Terrain generation failed", true);
+      }
+    }
+
+    async function syncDroneCountFromStudio(val) {
+      const count = Math.max(0, Math.min(6, Number(val || 0)));
+      try {
+        await fetch("/api/drones/count", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ count }),
+        });
+      } catch (_) {}
+    }
+
+    async function saveBuildingToDb() {
+      const name = prompt("Name this multi-floor building preset:", currentSpec.title || "Custom Multi-Floor Facility");
+      if (!name || !name.trim()) return;
+      try {
+        const res = await fetch("/api/db/buildings/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: name.trim(),
+            spec: currentSpec,
+            half_size_m: getHalfM(),
+            entrance: getEntrancePayload(),
+          }),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(formatErrorDetail(d.detail, "Save failed"));
+        setStatus(`Saved "${d.name}" permanently to SQLite (ID #${d.id}).`);
+        await loadSavedBuildings();
+      } catch (e) {
+        setStatus(e.message || "Failed to save building", true);
+      }
+    }
+
+    async function loadSavedBuildings() {
+      const wrap = document.getElementById("savedBuildingsList");
+      if (!wrap) return;
+      try {
+        const res = await fetch("/api/db/buildings");
+        const data = await res.json();
+        const list = data.buildings || [];
+        if (!list.length) {
+          wrap.innerHTML = `<div style="color:var(--sub);font-size:11.5px;">No saved buildings yet. Craft a building & click Save.</div>`;
+          return;
+        }
+        wrap.innerHTML = "";
+        for (const item of list) {
+          const row = document.createElement("div");
+          row.className = "history-item";
+          row.innerHTML = `<div><div><strong>${item.name}</strong></div><div class="history-meta">${(item.half_size_m * 2).toFixed(0)}m · ${item.num_floors}F · ${item.building_type}</div></div>`;
+          const btn = document.createElement("button");
+          btn.className = "btn-load";
+          btn.textContent = "Load";
+          btn.onclick = async () => {
+            const r2 = await fetch(`/api/db/buildings/${item.id}`);
+            if (!r2.ok) return;
+            const full = await r2.json();
+            currentSpec = full.spec || currentSpec;
+            isUserGeneratedSpec = true;
+            if (full.half_size_m) document.getElementById("halfSize").value = full.half_size_m;
+            if (currentSpec.num_floors && document.getElementById("numFloors")) document.getElementById("numFloors").value = String(currentSpec.num_floors);
+            document.getElementById("mapTitle").textContent = full.name;
+            drawPreview();
+            setStatus(`Loaded saved building "${full.name}" (${currentSpec.num_floors || 2}F) from SQLite.`);
+          };
+          row.appendChild(btn);
+          wrap.appendChild(row);
+        }
+      } catch (_) {}
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initCanvasEditor();
+      loadFlagshipGallery();
+      drawPreview();
+      hydrateLiveArenaPreview();
+      loadHistory();
+      loadSavedBuildings();
+    });
+  </script>
+</body>
+</html>

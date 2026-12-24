@@ -1,0 +1,43 @@
+# Python bytecode & environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Local secrets & OS clutter
+.env
+.env.*
+.DS_Store
+Thumbs.db
+*.log
+
+# Runtime generated exports, SQLite DB, recordings & synthetic datasets
+exports/*.db
+exports/*.db-journal
+exports/*.db-wal
+exports/*.db-shm
+exports/*.mp4
+exports/*.png
+exports/*.jpg
+exports/*.csv
+exports/*.md
+exports/*.npz
+exports/*.pt
+exports/*.json
+exports/*.obj
+exports/*.ply
+exports/*.html
+exports/synthetic_dataset/
+exports/cinematic_frames/
+exports/cinema_textures/
+exports/yolo_batch/
+exports/yolo_runs/
+exports/dataset_*/
+exports/recordings/
+!exports/.gitkeep
+
+# Archived legacy prototypes
+archive_legacy/

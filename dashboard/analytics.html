@@ -1,0 +1,2888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SWARM-X — Map Discovery, RL &amp; Replay Lab</title>
+  <style>
+    :root {
+      --bg: #090b0f;
+      --surface: #0f1218;
+      --surface-2: #151a22;
+      --surface-3: #1c222d;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-hi: rgba(56, 189, 248, 0.48);
+      --text: #eef2f6;
+      --sub: #8b95a5;
+      --cyan: #38bdf8;
+      --violet: #94a3b8;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --coral: #fb923c;
+      --rose: #ef4444;
+      --mono: "JetBrains Mono", "Cascadia Code", "SF Mono", Consolas, ui-monospace, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(12px);
+      background: rgba(9, 11, 15, 0.92);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .topbar-inner {
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: 8px 18px;
+      min-height: 50px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 10px;
+    }
+
+    @media (max-width: 1120px) {
+      .topbar-inner {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+    }
+
+    .brand-left { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; justify-self: start; min-width: 0; overflow: hidden; white-space: nowrap; }
+    #mapPill { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #policyPill { max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #stopPill { display: none; }
+    .brand-name {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-weight: 700; font-size: 13.5px; letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .status-led {
+      width: 7px; height: 7px; border-radius: 2px;
+      background: var(--emerald);
+    }
+    .status-led.replay {
+      background: var(--amber);
+    }
+
+    .pill {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+
+    .pill.violet {
+      color: var(--sub);
+      background: var(--surface-2);
+      border-color: var(--line);
+    }
+
+    .pill.replay, .pill.stopped {
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.10);
+      border-color: rgba(245, 158, 11, 0.38);
+    }
+
+    .nav-tabs {
+      display: flex; gap: 2px; padding: 2px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+      justify-self: center; white-space: nowrap;
+    }
+
+    .nav-tabs a {
+      text-decoration: none; color: var(--sub); font-size: 12px; font-weight: 600;
+      padding: 5px 12px; border-radius: 4px; transition: color 0.14s ease, background 0.14s ease;
+    }
+
+    .nav-tabs a:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+    .nav-tabs a.active {
+      color: var(--text);
+      background: var(--surface-3);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .page {
+      max-width: 1740px;
+      margin: 0 auto;
+      padding: 14px 18px 34px;
+    }
+
+    .replay-bar {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 11px 14px;
+      margin-bottom: 10px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02);
+    }
+
+    .replay-bar.replay-on { border-color: rgba(245, 158, 11, 0.45); }
+
+    @media (max-width: 1080px) { .replay-bar { grid-template-columns: 1fr; } }
+
+    .studio-strip {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .comp-banner {
+      display: none;
+      margin-bottom: 14px;
+      padding: 11px 16px;
+      border-radius: 14px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.14), rgba(12, 19, 36, 0.95), rgba(251, 146, 60, 0.14));
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .comp-banner.active { display: grid; }
+
+    .btn-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    .scrubber-col { display: flex; flex-direction: column; gap: 5px; min-width: 0; overflow: hidden; }
+
+    .scrubber-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--sub);
+    }
+
+    .scrubber-top .mode-tag { font-weight: 700; color: var(--cyan); }
+    .replay-bar.replay-on .scrubber-top .mode-tag { color: var(--amber); }
+
+    input[type="range"] {
+      width: 100%;
+      margin: 0;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .replay-bar.replay-on input[type="range"] { accent-color: var(--amber); }
+
+    select {
+      color-scheme: dark;
+      background-color: #0f172a;
+      color: var(--text);
+    }
+
+    select option {
+      background-color: #0f172a;
+      color: #f1f5f9;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 1120px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 580px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px 15px;
+    }
+
+    .kpi-k { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sub); }
+    .kpi-v { font-family: var(--mono); font-size: 25px; font-weight: 700; margin: 4px 0 3px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .kpi-s { font-family: var(--mono); display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--sub); font-variant-numeric: tabular-nums; }
+
+    .good { color: var(--emerald); font-weight: 600; }
+    .warn { color: var(--amber); font-weight: 600; }
+    .bad { color: var(--rose); font-weight: 600; }
+
+    .main-split {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 1240px) { .main-split { grid-template-columns: 1fr; } }
+
+    .right-stack { display: flex; flex-direction: column; gap: 14px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px 16px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 11px;
+    }
+
+    .card-title { margin: 0; font-size: 14px; font-weight: 700; }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 11px;
+      color: var(--sub);
+      flex-wrap: wrap;
+    }
+
+    .swatch { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+
+    canvas.map-canvas {
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      aspect-ratio: 14 / 10;
+      max-height: 58vh;
+      display: block;
+      margin: 0 auto;
+      border-radius: 8px;
+      background: #040710;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    canvas.small-chart {
+      width: 100%;
+      height: 190px;
+      display: block;
+      border-radius: 11px;
+      background: #040710;
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--sub);
+    }
+
+    @media (max-width: 640px) { .guide-grid { grid-template-columns: 1fr; } }
+
+    .guide-item {
+      background: rgba(4, 7, 16, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 9px;
+      padding: 7px 10px;
+      line-height: 1.38;
+    }
+
+    .guide-item strong { color: var(--text); }
+
+    .attr-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .attr-row {
+      display: grid;
+      grid-template-columns: 144px 1fr 58px;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .track { height: 9px; border-radius: 999px; background: rgba(148, 163, 184, 0.12); overflow: hidden; }
+    .fill { height: 100%; border-radius: 999px; transition: width 0.2s ease; }
+
+    .info-strip {
+      margin-top: 11px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(56, 189, 248, 0.06);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      font-size: 12px;
+      color: var(--sub);
+      line-height: 1.45;
+    }
+
+    .info-strip strong { color: var(--text); }
+
+    .triage-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+    .t-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: #040710;
+      border: 1px solid var(--line);
+      color: var(--sub);
+    }
+
+    .t-badge.found { color: var(--emerald); border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.08); }
+    .t-badge.crit { color: #fecaca; border-color: rgba(239, 68, 68, 0.65); background: rgba(239, 68, 68, 0.18); }
+    .t-badge.urg { color: #fde68a; border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.15); }
+    .t-badge.rescued { color: #fde68a; border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.12); }
+    .t-badge.haz { color: var(--amber); border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.08); }
+    .t-badge.enc { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.08); }
+
+    .enclosure-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .enc-pill {
+      font-size: 11px;
+      color: #fecdd3;
+      background: rgba(251, 113, 133, 0.08);
+      border: 1px solid rgba(251, 113, 133, 0.25);
+      border-radius: 7px;
+      padding: 3px 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bench-strip, .pinned-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .bench-chip {
+      font-size: 11px; color: var(--sub);
+      background: #040710; border: 1px solid var(--line);
+      border-radius: 7px; padding: 4px 8px;
+    }
+    .bench-chip strong { color: var(--text); }
+
+    button, select {
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 5px 10px;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    button:hover:not(:disabled), select:hover {
+      border-color: rgba(255, 255, 255, 0.22);
+      background: var(--surface-3);
+    }
+
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    button.playing {
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+
+    .btn-live {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.36);
+    }
+
+    .btn-bench {
+      color: #bae6fd;
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.38);
+    }
+
+    .btn-report {
+      color: #e2e8f0;
+      background: var(--surface-2);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-video {
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(245, 158, 11, 0.38);
+    }
+
+    .btn-mini {
+      padding: 4px 9px;
+      font-size: 11px;
+      border-radius: 7px;
+    }
+
+    .btn-fault { color: #fda4af; background: rgba(251, 113, 133, 0.10); border-color: rgba(251, 113, 133, 0.35); }
+    .btn-ok { color: #6ee7b7; background: rgba(52, 211, 153, 0.10); border-color: rgba(52, 211, 153, 0.35); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 11px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.06); white-space: nowrap; }
+    td { font-family: var(--mono); font-size: 11.5px; }
+    th {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--sub);
+      background: rgba(4, 7, 16, 0.55);
+      user-select: none;
+    }
+    th.sortable { cursor: pointer; }
+    th.sortable:hover { color: var(--cyan); }
+
+    tr { cursor: pointer; }
+    tr.fault-row { background: rgba(251, 113, 133, 0.06); }
+    tr.sel-row { outline: 1px solid rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.07); }
+
+    .pill-btn { border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 700; }
+    .on { background: rgba(52, 211, 153, 0.16); color: var(--emerald); border-color: rgba(52, 211, 153, 0.38); }
+    .relay { background: rgba(251, 191, 36, 0.16); color: var(--amber); border-color: rgba(251, 191, 36, 0.42); }
+    .off { background: rgba(251, 113, 133, 0.16); color: var(--rose); border-color: rgba(251, 113, 133, 0.38); }
+
+    .cls-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+      text-transform: uppercase;
+    }
+    .cls-scout { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+    .cls-mapper { background: rgba(167, 139, 250, 0.16); color: #ddd6fe; }
+    .cls-medic { background: rgba(52, 211, 153, 0.16); color: #a7f3d0; }
+    .cls-tech { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.38); }
+    .cls-standard { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+
+    .spin-tag {
+      margin-left: 6px; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+      background: rgba(251, 191, 36, 0.15); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+
+    .bat-bar {
+      width: 68px; height: 8px; border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: inline-block; vertical-align: middle; margin-right: 6px; overflow: hidden;
+    }
+    .bat-fill { display: block; height: 100%; min-width: 2px; border-radius: 999px; background: linear-gradient(90deg, #38bdf8, #10b981); }
+    .bat-fill.low { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+
+    .lab-toast {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--emerald);
+      background: rgba(9, 14, 26, 0.94);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 8px;
+      padding: 6px 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .lab-toast:empty { display: none; }
+    #timelinePins > * { white-space: nowrap; flex-shrink: 0; }
+
+    .dl-link {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #fde68a;
+      text-decoration: underline;
+    }
+  </style>
+  <link rel="stylesheet" href="/static/swarmx.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-left">
+        <div class="brand-name">
+          <span class="status-led" id="modeLed"></span>
+          <span>SWARM-X</span>
+        </div>
+        <span class="pill violet" id="mapPill">FORTIFIED BATTLEFIELD &amp; BUNKER COMPLEX</span>
+        <span class="pill" id="policyPill">POLICY: VORONOI_ASTAR</span>
+        <span class="pill" id="stopPill">active_exploration</span>
+        <span class="pill" id="feedPill">LIVE</span>
+      </div>
+
+      <nav class="nav-tabs" aria-label="SWARM-X Views">
+        <a href="/">Live Operations</a>
+        <a href="/map-builder">Arena Studio</a>
+        <a href="/analytics" class="active">Telemetry &amp; Replay</a>
+      </nav>
+      <div style="justify-self: end; display: flex; align-items: center; gap: 8px;">
+        <span id="videoLinkSlot"></span>
+      </div>
+    </div>
+  </header>
+  <span id="labToast" class="lab-toast" style="position:fixed;top:60px;right:20px;z-index:999;pointer-events:none;"></span>
+
+  <main class="page">
+    <section class="replay-bar" id="replayBar">
+      <div class="btn-row">
+        <button type="button" id="btnStartFrame" onclick="jumpFrame(0)" title="Start of Run (Unknown Map)">⏮ Start</button>
+        <button type="button" id="btnPrevFrame" onclick="stepFrame(-1)" title="Step Back 1 Frame">◀ -1</button>
+        <button type="button" id="btnPlayPause" onclick="togglePlay()">▶ Replay</button>
+        <button type="button" id="btnNextFrame" onclick="stepFrame(1)" title="Step Forward 1 Frame">+1 ▶</button>
+        <select id="speedSel" title="Replay Speed">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1.0×</option>
+          <option value="2">2.0×</option>
+          <option value="4">4.0×</option>
+        </select>
+        <button type="button" class="btn-live" id="btnLive" onclick="goLive()">● Live</button>
+      </div>
+
+      <div class="scrubber-col">
+        <div class="scrubber-top">
+          <span class="mode-tag" id="replayStatus">LIVE · 0 RECORDED FRAMES</span>
+          <span id="replaySummary">Step 0 · Discovered 0.0% · 0 Links · 0 Victims Found (Total Unknown)</span>
+        </div>
+        <input id="frameSlider" type="range" min="0" max="0" value="0" oninput="scrubTo(this.value)" />
+        <div id="sxTimelineMarkers" class="sx-timeline-markers" title="Timeline event markers (Green: Rescued, Amber: Found/Floor, Red: Fault/Hazard)"></div>
+        <div id="timelinePins" style="display:flex;flex-wrap:nowrap;overflow-x:auto;gap:5px;margin-top:4px;max-height:28px;padding-bottom:2px;scrollbar-width:thin;"></div>
+      </div>
+    </section>
+
+    <section class="studio-strip">
+      <div class="btn-row">
+        <span style="font-size:10.5px;font-weight:700;letter-spacing:0.06em;color:#8b95a5;text-transform:uppercase;">Benchmarks &amp; Exports</span>
+        <button type="button" id="btnTrainRl" class="btn-bench" onclick="trainRlPolicy()">Train PPO RL</button>
+        <button type="button" id="btnRunBench" class="btn-bench" onclick="runBenchmarkSuite()">6-Trial Benchmark</button>
+        <button type="button" id="btnSaveDbRun" class="btn-ok" onclick="saveMissionToDb()">Save Run (SQLite)</button>
+        <button type="button" class="btn-bench" onclick="window.open('/api/report/html','_blank')" title="Open Printable 1-Page Devpost Mission Report">1-Page Report ↗</button>
+        <button type="button" onclick="window.print()" title="Print current Telemetry & Replay page cleanly">Print PDF</button>
+        <button type="button" id="btnGenYoloBatch" class="btn-report" onclick="generateYoloBatch()" title="Generate 24 Domain-Randomized Synthetic YOLO Training Frames">Gen YOLO Batch</button>
+        <button type="button" id="btnExportVideo" class="btn-video" onclick="exportReplayVideo()">MP4 Video</button>
+        <button type="button" onclick="exportCsv()">CSV</button>
+        <button type="button" onclick="exportGrid()">Snapshot</button>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn-report" onclick="saveRecording()">Save .swarmx</button>
+        <select id="savedRecordingsSel" title="Saved mission recordings">
+          <option value="">-- Saved Recordings --</option>
+        </select>
+        <button type="button" onclick="loadSelectedRecording()">Load Replay</button>
+        <select id="cinemaStyleSel" title="Offline Cinema Camera Style">
+          <option value="director_review" selected>Cam: Director Review</option>
+          <option value="orbit_showcase">Cam: 360° Orbit</option>
+          <option value="bodycam_chase">Cam: Bodycam Chase</option>
+        </select>
+        <button type="button" id="btnCinematic3D" class="btn-bench" onclick="launchCinematic3D()" title="Offline NVIDIA RTX Path-Traced 1080p HD Cinema MP4 (Blender/Bodycam Quality)">Render Path-Traced HD MP4</button>
+      </div>
+    </section>
+
+    <section class="comp-banner" id="compBanner">
+      <div>
+        <div style="font-weight:800;font-size:14px;color:#38bdf8;" id="cAlphaHead">TEAM ALPHA (Voronoi+A*)</div>
+        <div style="font-size:12px;color:#94a3b8;" id="cAlphaSub">0.0% territory · 0 found · 0 rescued · Score 0.0</div>
+      </div>
+      <div style="text-align:center;">
+        <span class="pill replay" id="cLeaderPill">5v5 TIED</span>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-weight:800;font-size:14px;color:#fb923c;" id="cBetaHead">TEAM BETA (RL Policy)</div>
+        <div style="font-size:12px;color:#94a3b8;" id="cBetaSub">0.0% territory · 0 found · 0 rescued · Score 0.0</div>
+      </div>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-k">Discovered Map Coverage</div>
+        <div class="kpi-v" id="kCov">0.0%</div>
+        <div class="kpi-s">
+          <span id="kReachCov">Reachable: 0.0%</span>
+          <span class="good" id="kRate">+0.00% / 10 steps</span>
+        </div>
+      </div>
+
+      <div class="kpi">
+        <div class="kpi-k">Peer Mesh Lift</div>
+        <div class="kpi-v" id="kLift">+0.0%</div>
+        <div class="kpi-s">
+          <span id="kLinks">0 active links</span>
+          <span id="kSolo">Solo avg: 0.0%</span>
+        </div>
+      </div>
+
+      <div class="kpi">
+        <div class="kpi-k">Fleet &amp; RL Brain</div>
+        <div class="kpi-v" id="kFleet">10 / 10</div>
+        <div class="kpi-s">
+          <span id="kBat">Avg battery: 100.0%</span>
+          <span class="good" id="kRlInfo">RL: 0 ep</span>
+        </div>
+      </div>
+
+      <div class="kpi">
+        <div class="kpi-k">Triage &amp; Rescue Extraction</div>
+        <div class="kpi-v" id="kStep">Step 0</div>
+        <div class="kpi-s">
+          <span id="kTriage">0/0 found · 0 rescued</span>
+          <span class="warn" id="kStopReason">active_exploration</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="main-split">
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">Discovered Occupancy &amp; Semantic Map Replay</h3>
+          <div class="btn-row" style="gap:4px;">
+            <button type="button" id="anCam3D" class="btn-ok" onclick="setAnalyticsView('3d')" style="padding:3px 8px;font-size:11px;">3D</button>
+            <button type="button" id="anCam2D" onclick="setAnalyticsView('2d')" style="padding:3px 8px;font-size:11px;">2D</button>
+            <button type="button" id="anFl0" class="btn-ok" onclick="setAnalyticsFloor(0)" style="padding:3px 7px;font-size:11px;">All</button>
+            <button type="button" id="anFl1" onclick="setAnalyticsFloor(1)" style="padding:3px 7px;font-size:11px;">F1</button>
+            <button type="button" id="anFl2" onclick="setAnalyticsFloor(2)" style="padding:3px 7px;font-size:11px;">F2</button>
+            <button type="button" id="anFl3" style="display:none;padding:3px 7px;font-size:11px;" onclick="setAnalyticsFloor(3)">F3</button>
+            <button type="button" id="anFl4" style="display:none;padding:3px 7px;font-size:11px;" onclick="setAnalyticsFloor(4)">F4</button>
+          </div>
+          <div class="legend">
+            <span><i class="swatch" style="background:#172238;"></i>Free</span>
+            <span><i class="swatch" style="background:#38bdf8;"></i>Wall / Scout</span>
+            <span><i class="swatch" style="background:#a78bfa;"></i>Mapper</span>
+            <span><i class="swatch" style="background:#34d399;"></i>Medic / SURV / A*</span>
+            <span><i class="swatch" style="background:#fbbf24;"></i>HAZ / Rescued</span>
+            <span><i class="swatch" style="background:#fb7185;"></i>DYN / No-Go</span>
+          </div>
+        </div>
+        <canvas id="mapCanvas" class="map-canvas" width="960" height="680"></canvas>
+
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:12px;color:#e2e8f0;">SQLite Mission History Archive</strong>
+            <button type="button" class="btn-mini" onclick="loadSqliteMissionHistory()">Refresh DB</button>
+          </div>
+          <div id="dbMissionHistory" style="font-size:11px;color:#94a3b8;max-height:190px;overflow-y:auto;">Loading saved mission runs from SQLite...</div>
+        </div>
+      </div>
+
+      <div class="right-stack">
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">Coverage Gain Attribution &amp; Triage</h3>
+            <span class="pill" id="focusPill">ALL 10 ROVERS</span>
+          </div>
+          <div class="attr-list">
+            <div class="attr-row">
+              <span>Mean Solo Discovery</span>
+              <div class="track"><div class="fill" id="bSolo" style="width:0%; background:linear-gradient(90deg,#818cf8,#a78bfa);"></div></div>
+              <strong id="pSolo">0.0%</strong>
+            </div>
+            <div class="attr-row">
+              <span>Peer Mesh Lift</span>
+              <div class="track"><div class="fill" id="bMesh" style="width:0%; background:linear-gradient(90deg,#38bdf8,#34d399);"></div></div>
+              <strong id="pMesh">+0.0%</strong>
+            </div>
+            <div class="attr-row">
+              <span>Unknown Remaining</span>
+              <div class="track"><div class="fill" id="bRem" style="width:100%; background:rgba(148,163,184,0.32);"></div></div>
+              <strong id="pRem">100.0%</strong>
+            </div>
+          </div>
+          <div class="triage-badges" id="triageBadges"></div>
+          <div class="enclosure-list" id="enclosureList"></div>
+          <div class="info-strip" id="diagStrip">
+            <strong>Diagnosis:</strong> Waiting for exploration frames…
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">Exploration &amp; Mesh Convergence</h3>
+            <div class="btn-row">
+              <div class="legend">
+                <span><i class="swatch" style="background:#38bdf8;"></i>Shared %</span>
+                <span><i class="swatch" style="background:#a78bfa;"></i>Solo Avg %</span>
+                <span><i class="swatch" style="background:#34d399;"></i>Active ×10</span>
+              </div>
+              <button type="button" class="btn-mini" onclick="pinCurrentRun()" title="Save curve for side-by-side comparison (max 3)">+ Pin Curve</button>
+              <button type="button" class="btn-mini" onclick="clearPinnedRuns()" title="Clear pinned overlay curves">Clear Pins</button>
+            </div>
+          </div>
+          <canvas id="curveCanvas" class="small-chart" width="680" height="190"></canvas>
+          <div class="pinned-strip" id="pinnedStrip"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">Fault-Tolerance &amp; Policy Benchmark Suite (6 Trials)</h3>
+            <div class="legend">
+              <span><i class="swatch" style="background:#34d399;"></i>Reachable Cov %</span>
+              <span><i class="swatch" style="background:#fb923c;"></i>Efficiency</span>
+            </div>
+          </div>
+          <canvas id="benchCanvas" class="small-chart" width="680" height="190"></canvas>
+          <div class="bench-strip" id="benchStrip"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">Local AI Commander Debrief &amp; Multi-Seed Tournament</h3>
+            <div class="btn-row">
+              <button type="button" id="btnBlackBox" class="btn-report" onclick="runBlackBoxAnalytics()">Black Box AI</button>
+              <button type="button" id="btnAiReview" class="btn-ok" onclick="runAiCoachReview()">AI Root-Cause Coach</button>
+              <button type="button" id="btnAiDebrief" class="btn-report" onclick="runAiDebrief()">AI Debrief ($0.00)</button>
+              <button type="button" id="btnTournament" class="btn-bench" onclick="runMultiSeedTournament()">4-Seed Tournament</button>
+            </div>
+          </div>
+          <div id="aiDebriefBox" style="font-size:12px;color:#cbd5e1;line-height:1.45;padding:8px 10px;background:rgba(4,7,16,0.55);border:1px solid rgba(255,255,255,0.07);border-radius:8px;">
+            Click <strong>AI Debrief ($0.00)</strong> for a local Ollama <code>gemma3:4b</code> After-Action Review, or run the <strong>4-Seed Tournament</strong> for mean ± std dev policy statistics.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h3 class="card-title">Air-Ground Fleet Telemetry, Veteran Traits &amp; Fault Controls</h3>
+        <div class="btn-row">
+          <select id="roverFilter" onchange="renderAll()">
+            <option value="all">All Rovers</option>
+            <option value="active">Active Only</option>
+            <option value="fault">Faulted Only</option>
+            <option value="alerts">Spin / Low Battery / Relay</option>
+          </select>
+          <button type="button" class="btn-fault" onclick="bulkFault(false)">Fault All</button>
+          <button type="button" class="btn-ok" onclick="bulkFault(true)">Recover All</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" onclick="setSort('id')">Rover <span id="sort_id">▲</span></th>
+              <th>Class / Team</th>
+              <th class="sortable" onclick="setSort('status')">Status <span id="sort_status"></span></th>
+              <th>Mission State</th>
+              <th>Position (X, Y)</th>
+              <th class="sortable" onclick="setSort('distance_m')">Distance (m) <span id="sort_distance_m"></span></th>
+              <th class="sortable" onclick="setSort('local_cov_pct')">Local Map % <span id="sort_local_cov_pct"></span></th>
+              <th class="sortable" onclick="setSort('target_dist')">Target Dist <span id="sort_target_dist"></span></th>
+              <th class="sortable" onclick="setSort('battery_pct')">Battery <span id="sort_battery_pct"></span></th>
+            </tr>
+          </thead>
+          <tbody id="roverRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/swarmx_3d.js?v=19"></script>
+  <script>
+    let analyticsViewMode = "3d";
+    let analyticsFloorFocus = 0;
+    let analyticsVp3D = null;
+
+    function ensureAnalytics3D() {
+      if (!analyticsVp3D && window.SwarmX3D) {
+        const mc = document.getElementById("mapCanvas");
+        if (mc) {
+          analyticsVp3D = window.SwarmX3D.createViewport(mc, {
+            defaultMode: "3d",
+            canOrbit: () => analyticsViewMode === "3d",
+            onRequestRender: () => renderAll(),
+          });
+        }
+      }
+      return analyticsVp3D;
+    }
+
+    function syncAnalyticsFloorBtns(nf) {
+      const nFloors = Math.max(1, Math.min(4, Number(nf || 2)));
+      const b0 = document.getElementById("anFl0");
+      if (b0) {
+        b0.style.display = nFloors > 1 ? "" : "none";
+        b0.className = analyticsFloorFocus === 0 ? "btn-ok" : "";
+      }
+      for (let fl = 1; fl <= 4; fl++) {
+        const b = document.getElementById(`anFl${fl}`);
+        if (!b) continue;
+        b.style.display = fl <= nFloors ? "" : "none";
+        b.className = analyticsFloorFocus === fl ? "btn-ok" : "";
+      }
+    }
+
+    function setAnalyticsView(m) {
+      analyticsViewMode = m === "2d" ? "2d" : "3d";
+      const vp = ensureAnalytics3D();
+      if (vp) vp.setMode(analyticsViewMode);
+      const b3 = document.getElementById("anCam3D");
+      const b2 = document.getElementById("anCam2D");
+      if (b3) b3.className = analyticsViewMode === "3d" ? "btn-ok" : "";
+      if (b2) b2.className = analyticsViewMode === "2d" ? "btn-ok" : "";
+      renderAll();
+    }
+
+    function setAnalyticsFloor(fl) {
+      analyticsFloorFocus = Number(fl || 0);
+      const vp = ensureAnalytics3D();
+      if (vp) vp.setViewFloor(analyticsFloorFocus);
+      syncAnalyticsFloorBtns((livePayload && livePayload.num_floors) || 2);
+      renderAll();
+    }
+
+    const GRID_UNEXPLORED = -1;
+    const GRID_FREE = 0;
+    const GRID_OCCUPIED = 1;
+
+    const SEM_UNKNOWN = 0;
+    const SEM_WALL = 1;
+    const SEM_STATIC_OBS = 2;
+    const SEM_DYNAMIC_OBS = 3;
+    const SEM_ROBOT = 4;
+    const SEM_SURVIVOR = 5;
+    const SEM_HAZARD = 6;
+
+    const PINNED_STORAGE_KEY = "swarmx_pinned_runs";
+    const PIN_COLORS = ["#f472b6", "#fb923c", "#2dd4bf"];
+
+    let livePayload = null;
+    let loadedRecording = null;
+    let benchItems = [];
+    let frames = [];
+    let replayCount = 0;
+    let replaySteps = [];
+    const serverFrameCache = new Map();
+    let activeFetchedFrame = null;
+    let selectedRoverId = null;
+    let pinnedRuns = loadPinnedRuns();
+    let trackedMapVer = null;
+
+    let sortKey = "id";
+    let sortAsc = true;
+
+    let isReplay = false;
+    let isPlaying = false;
+    let frameCursor = 0;
+    let playTimer = null;
+    let fetchInFlight = false;
+    let pollTimer = null;
+    let rafPending = false;
+
+    const mapOffCanvas = document.createElement("canvas");
+    const mapOffCtx = mapOffCanvas.getContext("2d");
+    let mapOffImgData = null;
+    let lastMapGridKey = "";
+    let lastCurveKey = "";
+    let lastTableHtml = "";
+
+    function drawEmptyMapPlaceholder() {
+      const canvas = document.getElementById("mapCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.fillStyle = "#040710";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+      ctx.lineWidth = 1;
+      for (let p = 40; p < w; p += 48) {
+        ctx.beginPath(); ctx.moveTo(p, 20); ctx.lineTo(p, h - 20); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(20, p); ctx.lineTo(w - 20, p); ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(48, 48, w - 96, h - 96);
+      ctx.fillStyle = "rgba(12, 19, 36, 0.9)";
+      ctx.beginPath();
+      ctx.roundRect(w * 0.5 - 150, h * 0.5 - 22, 300, 44, 10);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+      ctx.stroke();
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "600 13px Inter, Segoe UI, sans-serif";
+      const txt = "Connecting to SWARM-X telemetry…";
+      ctx.fillText(txt, w * 0.5 - ctx.measureText(txt).width * 0.5, h * 0.5 + 5);
+    }
+
+    function drawAnalyticsRescueRibbon(ctx, wps, toPx, opts) {
+      if (!Array.isArray(wps) || wps.length < 2) return;
+      const { glowColor, coreColor, dash, labelText, coreWidth = 3.2, glowWidth = 8.5 } = opts;
+      const pts = wps.map(([wx, wy]) => toPx(Number(wx), Number(wy)));
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = glowColor;
+      ctx.lineWidth = glowWidth;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      pts.forEach(([px, py], i) => { if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+      ctx.stroke();
+
+      ctx.strokeStyle = coreColor;
+      ctx.lineWidth = coreWidth;
+      ctx.setLineDash(dash || [8, 5]);
+      ctx.beginPath();
+      pts.forEach(([px, py], i) => { if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.fillStyle = coreColor;
+      const stride = Math.max(2, Math.floor(pts.length / 5));
+      for (let i = stride; i < pts.length; i += stride) {
+        const [x0, y0] = pts[i - 1];
+        const [x1, y1] = pts[i];
+        const ang = Math.atan2(y1 - y0, x1 - x0);
+        const mx = (x0 + x1) * 0.5;
+        const my = (y0 + y1) * 0.5;
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(6, 0);
+        ctx.lineTo(-4, -4.2);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-4, 4.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (labelText) {
+        const mid = pts[Math.floor(pts.length * 0.5)];
+        ctx.font = "700 10.5px Inter, Segoe UI, sans-serif";
+        const tw = ctx.measureText(labelText).width;
+        const bx = mid[0] - tw * 0.5 - 6;
+        const by = mid[1] - 18;
+        ctx.fillStyle = "rgba(4, 7, 16, 0.90)";
+        ctx.strokeStyle = coreColor;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, tw + 12, 17, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = coreColor;
+        ctx.fillText(labelText, bx + 6, by + 12);
+      }
+      ctx.restore();
+    }
+
+    function decodeB64Bytes(b64) {
+      if (!b64 || typeof b64 !== "string") return null;
+      const bin = atob(b64);
+      const len = bin.length;
+      const out = new Uint8Array(len);
+      for (let i = 0; i < len; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function requestRenderAll() {
+      if (rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        renderAll();
+      });
+    }
+
+    async function ensureServerFrame(idx) {
+      if (loadedRecording) return;
+      const clamped = Math.max(0, Math.min(Math.max(0, replayCount - 1), idx));
+      if (serverFrameCache.has(clamped)) {
+        activeFetchedFrame = serverFrameCache.get(clamped);
+        requestRenderAll();
+        return;
+      }
+      try {
+        const res = await fetch(`/api/replay/frame/${clamped}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const fr = await res.json();
+        serverFrameCache.set(clamped, fr);
+        if (serverFrameCache.size > 200) {
+          const fk = serverFrameCache.keys().next().value;
+          serverFrameCache.delete(fk);
+        }
+        if (frameCursor === clamped) {
+          activeFetchedFrame = fr;
+          requestRenderAll();
+        }
+      } catch (_) {}
+    }
+
+    function showLabToast(msg, isErr = false) {
+      const el = document.getElementById("labToast");
+      if (!el) return;
+      el.style.color = isErr ? "#fb7185" : "#34d399";
+      el.textContent = msg;
+      setTimeout(() => {
+        if (el.textContent === msg) el.textContent = "";
+      }, 4800);
+    }
+
+    function loadPinnedRuns() {
+      try {
+        const raw = localStorage.getItem(PINNED_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.slice(0, 3) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function savePinnedRuns() {
+      try {
+        localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(pinnedRuns.slice(0, 3)));
+      } catch (_) {}
+    }
+
+    function pinCurrentRun() {
+      if (!livePayload || !Array.isArray(livePayload.history) || livePayload.history.length < 2) {
+        showLabToast("Need >= 2 frames to pin run", true);
+        return;
+      }
+      const hist = livePayload.history;
+      const scen = String(livePayload.scenario || "Arena").slice(0, 18);
+      const pol = String(livePayload.policy_mode || "voronoi");
+      const fMode = String(livePayload.fault_mode || "baseline");
+      const finalCov = Number(hist[hist.length - 1].coverage || 0).toFixed(1);
+      const label = `${scen} (${pol}/${fMode} · ${finalCov}%)`;
+
+      const entry = {
+        id: Date.now(),
+        label,
+        points: hist.map((p) => ({ step: Number(p.step || 0), coverage: Number(p.coverage || 0) })),
+      };
+      pinnedRuns.push(entry);
+      if (pinnedRuns.length > 3) pinnedRuns = pinnedRuns.slice(-3);
+      savePinnedRuns();
+      renderPinnedStrip();
+      renderAll();
+      showLabToast(`Pinned curve (${pinnedRuns.length}/3)`);
+    }
+
+    function clearPinnedRuns() {
+      pinnedRuns = [];
+      savePinnedRuns();
+      renderPinnedStrip();
+      renderAll();
+      showLabToast("Cleared pinned runs");
+    }
+
+    function renderPinnedStrip() {
+      const strip = document.getElementById("pinnedStrip");
+      if (!strip) return;
+      if (!pinnedRuns.length) {
+        strip.innerHTML = "";
+        return;
+      }
+      strip.innerHTML = pinnedRuns.map((pr, idx) => {
+        const col = PIN_COLORS[idx % PIN_COLORS.length];
+        return `<span class="bench-chip"><i class="swatch" style="background:${col};"></i><strong>Pin ${idx + 1}:</strong> ${pr.label}</span>`;
+      }).join("");
+    }
+
+    function setSort(key) {
+      if (sortKey === key) {
+        sortAsc = !sortAsc;
+      } else {
+        sortKey = key;
+        sortAsc = key === "id";
+      }
+      for (const col of ["id", "status", "distance_m", "local_cov_pct", "target_dist", "battery_pct"]) {
+        const el = document.getElementById(`sort_${col}`);
+        if (el) el.textContent = col === sortKey ? (sortAsc ? "▲" : "▼") : "";
+      }
+      renderAll();
+    }
+
+    function mergeFramesFromPayload(payload) {
+      if (loadedRecording) return;
+      const mv = payload.map_version ?? 1;
+      const newCount = Number(payload.replay_count || 0);
+      if (trackedMapVer !== null && (mv !== trackedMapVer || newCount < replayCount)) {
+        stopPlay();
+        isReplay = false;
+        frameCursor = 0;
+        serverFrameCache.clear();
+        activeFetchedFrame = null;
+        lastMapGridKey = "";
+      }
+      trackedMapVer = mv;
+      replayCount = newCount;
+      replaySteps = Array.isArray(payload.replay_steps) ? payload.replay_steps : [];
+    }
+
+    function totalFrameCount() {
+      return loadedRecording ? frames.length : replayCount;
+    }
+
+    function activeFrame() {
+      if (loadedRecording) {
+        if (!frames.length) return null;
+        const idx = Math.max(0, Math.min(frames.length - 1, frameCursor));
+        return { frame: frames[idx], idx };
+      }
+      if (!isReplay || !activeFetchedFrame) {
+        return { frame: null, idx: Math.max(0, replayCount - 1) };
+      }
+      return { frame: activeFetchedFrame, idx: Math.max(0, Math.min(Math.max(0, replayCount - 1), frameCursor)) };
+    }
+
+    function syncTransportUI() {
+      const bar = document.getElementById("replayBar");
+      const led = document.getElementById("modeLed");
+      const pill = document.getElementById("feedPill");
+      const playBtn = document.getElementById("btnPlayPause");
+      const slider = document.getElementById("frameSlider");
+      const nTotal = totalFrameCount();
+      const maxIdx = Math.max(0, nTotal - 1);
+
+      slider.max = String(maxIdx);
+      const curIdx = (isReplay || loadedRecording) ? Math.max(0, Math.min(maxIdx, frameCursor)) : maxIdx;
+      slider.value = String(curIdx);
+
+      // Render clickable Replay Event Bookmark Pins (#timelinePins) for live OR loaded recording
+      const pinBar = document.getElementById("timelinePins");
+      const evSource = (loadedRecording && Array.isArray(loadedRecording.timeline_events))
+        ? loadedRecording.timeline_events
+        : (livePayload && Array.isArray(livePayload.timeline_events) ? livePayload.timeline_events : []);
+      if (pinBar) {
+        const evs = evSource;
+        const stepsArr = loadedRecording ? frames.map((fr) => Number(fr.step || 0)) : replaySteps;
+        if (!evs.length) {
+          pinBar.innerHTML = `<span style="font-size:10px;color:#64748b;">Timeline bookmarks appear here as survivors are found, chaos hits, or repairs complete.</span>`;
+        } else {
+          pinBar.innerHTML = evs.map((ev) => {
+            let bestIdx = 0;
+            let bestDiff = 1e9;
+            for (let k = 0; k < stepsArr.length; k++) {
+              const d = Math.abs(Number(stepsArr[k]) - Number(ev.step));
+              if (d < bestDiff) { bestDiff = d; bestIdx = k; }
+            }
+            return `<button type="button" onclick="jumpFrame(${bestIdx})" title="Jump to Step ${ev.step}" style="padding:1px 7px;font-size:10px;font-family:var(--mono);border-radius:99px;background:rgba(15,23,42,0.85);color:${ev.color || '#7dd3fc'};border:1px solid ${ev.color || '#38bdf8'};cursor:pointer;">s${ev.step} · ${ev.label}</button>`;
+          }).join("");
+        }
+      }
+
+      if (!isReplay && !loadedRecording) {
+        bar.classList.remove("replay-on");
+        led.classList.remove("replay");
+        pill.textContent = "LIVE";
+        pill.className = "pill";
+        playBtn.textContent = "▶ Replay";
+        playBtn.classList.remove("playing");
+      } else {
+        bar.classList.add("replay-on");
+        led.classList.add("replay");
+        pill.textContent = loadedRecording ? `FILE REPLAY ${curIdx + 1}/${nTotal}` : `REPLAY ${curIdx + 1}/${nTotal}`;
+        pill.className = "pill replay";
+        playBtn.textContent = isPlaying ? "❚❚ Pause" : "▶ Play";
+        playBtn.classList.toggle("playing", isPlaying);
+      }
+
+      const act = activeFrame();
+      const f = (act && act.frame) || livePayload;
+      const statusEl = document.getElementById("replayStatus");
+      const summaryEl = document.getElementById("replaySummary");
+
+      if (!f) {
+        statusEl.textContent = "LIVE · 0 RECORDED FRAMES";
+        summaryEl.textContent = "Step 0 · Discovered 0.0% · 0 Links";
+        return;
+      }
+
+      const found = (f.survivors || []).filter((s) => s.discovered).length;
+      const rescued = (f.survivors || []).filter((s) => s.status === "rescued").length;
+      const totalS = (f.survivors || []).length;
+      const reach = Number(f.reachable_cov ?? f.reachable_coverage_pct ?? f.coverage ?? 0).toFixed(1);
+      const actBots = f.active != null ? f.active : (f.robots || []).filter((r) => r.active).length;
+      statusEl.textContent = loadedRecording
+        ? `LOADED FILE · FRAME ${curIdx + 1} OF ${nTotal}`
+        : (isReplay
+          ? `REPLAY MODE · FRAME ${curIdx + 1} OF ${nTotal}`
+          : `LIVE STREAM · ${nTotal} RECORDED FRAMES`);
+      summaryEl.textContent =
+        `Step ${f.step ?? 0} · Discovered ${Number(f.coverage || 0).toFixed(1)}% (Reachable ${reach}%) · ` +
+        `${Number(f.comms_links || 0)} Links · ${actBots} Active` +
+        (totalS ? ` · ${found}/${totalS} Found (${rescued} Rescued)` : "");
+    }
+
+    function stopPlay() {
+      isPlaying = false;
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+    }
+
+    function startPlay() {
+      stopPlay();
+      const nTotal = totalFrameCount();
+      if (!nTotal) return;
+      isReplay = true;
+      if (frameCursor >= nTotal - 1) frameCursor = 0;
+      isPlaying = true;
+      const spd = Math.max(0.5, Number(document.getElementById("speedSel").value || 1));
+      const ms = Math.max(90, Math.round(280 / spd));
+      ensureServerFrame(frameCursor);
+      playTimer = setInterval(() => {
+        const curTotal = totalFrameCount();
+        if (!isPlaying || !curTotal) return;
+        if (frameCursor < curTotal - 1) {
+          frameCursor += 1;
+          if (loadedRecording) requestRenderAll();
+          else ensureServerFrame(frameCursor);
+        } else {
+          stopPlay();
+          syncTransportUI();
+        }
+      }, ms);
+      syncTransportUI();
+    }
+
+    function togglePlay() {
+      if (!totalFrameCount()) return;
+      if (isPlaying) { stopPlay(); requestRenderAll(); }
+      else { startPlay(); requestRenderAll(); }
+    }
+
+    function jumpFrame(idx) {
+      const nTotal = totalFrameCount();
+      if (!nTotal) return;
+      stopPlay();
+      isReplay = true;
+      frameCursor = Math.max(0, Math.min(nTotal - 1, idx));
+      if (loadedRecording) requestRenderAll();
+      else ensureServerFrame(frameCursor);
+    }
+
+    function stepFrame(delta) {
+      const nTotal = totalFrameCount();
+      if (!nTotal) return;
+      stopPlay();
+      const base = isReplay ? frameCursor : nTotal - 1;
+      isReplay = true;
+      frameCursor = Math.max(0, Math.min(nTotal - 1, base + delta));
+      if (loadedRecording) requestRenderAll();
+      else ensureServerFrame(frameCursor);
+    }
+
+    function scrubTo(val) {
+      const nTotal = totalFrameCount();
+      if (!nTotal) return;
+      stopPlay();
+      const idx = Math.max(0, Math.min(nTotal - 1, parseInt(val, 10) || 0));
+      frameCursor = idx;
+      isReplay = loadedRecording ? true : (idx < nTotal - 1);
+      if (loadedRecording) requestRenderAll();
+      else if (isReplay) ensureServerFrame(frameCursor);
+      else { activeFetchedFrame = null; requestRenderAll(); }
+    }
+
+    function goLive() {
+      stopPlay();
+      loadedRecording = null;
+      isReplay = false;
+      activeFetchedFrame = null;
+      frameCursor = Math.max(0, replayCount - 1);
+      requestRenderAll();
+      showLabToast("Returned to live telemetry stream");
+    }
+
+    document.getElementById("speedSel").addEventListener("change", () => {
+      if (isPlaying) startPlay();
+    });
+
+    function drawDiscoveredMap(payload, fObj, upToIdx) {
+      const canvas = document.getElementById("mapCanvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      const src = loadedRecording || payload;
+      const arenaH = Number(src.arena_half_size_m || 15.0);
+      const worldH = Number(src.half_size_m || arenaH + 1.8);
+      const nfAn = Math.max(1, Math.min(4, Number((fObj && fObj.num_floors) || src.num_floors || 2)));
+      syncAnalyticsFloorBtns(nfAn);
+
+      if (analyticsViewMode === "3d") {
+        const vp = ensureAnalytics3D();
+        if (vp) {
+          try {
+            const robotsAn = (fObj && fObj.robots) || payload.robots || [];
+            const survsAn = (fObj && fObj.survivors) || payload.survivors || [];
+            const hazsAn = (fObj && fObj.hazards) || payload.hazards || [];
+            const wallsAn = (fObj && fObj.walls) || payload.walls || [];
+            const gB64An = (fObj && fObj.grid_b64) || payload.grid_b64;
+            const nCellsAn = Number((fObj && fObj.num_cells) || payload.num_cells || 0);
+            const floorsAn = Array.isArray((fObj && fObj.floors) || payload.floors)
+              ? ((fObj && fObj.floors) || payload.floors)
+              : [{ floor: 1, title: "Level 1", discovered: true, coverage_pct: Number((fObj && fObj.reachable_cov) || payload.reachable_coverage_pct || 0), walls: wallsAn, survivors: survsAn, grid_b64: gB64An, num_cells: nCellsAn }];
+            const stairsAn = Array.isArray((fObj && fObj.stairs) || payload.stairs)
+              ? ((fObj && fObj.stairs) || payload.stairs)
+              : [];
+            const compEn = Boolean(((fObj && fObj.competitive_stats) || src.competitive_stats || {}).enabled);
+            vp.state.viewFloor = analyticsFloorFocus;
+            vp.render({
+              arenaHalf: arenaH,
+              worldHalf: worldH,
+              numFloors: nfAn,
+              floors: floorsAn,
+              stairs: stairsAn,
+              robots: robotsAn,
+              hazards: hazsAn,
+              rescuePaths: (fObj && fObj.rescue_paths) || payload.rescue_paths || [],
+              entrance: src.entrance || payload.entrance,
+              dynamicXy: (fObj && fObj.dynamic_xy !== undefined) ? fObj.dynamic_xy : payload.dynamic_xy,
+              noGoZones: payload.no_go_zones || [],
+              commsPairs: (fObj && fObj.comms_pairs) || payload.comms_pairs || [],
+              showComms: true,
+              showTriage: true,
+              focusedRobotId: selectedRoverId,
+              disaster: payload.disaster || null,
+              drones: payload.drones || [],
+              crowd: payload.crowd || null,
+              environmentType: payload.environment_type || "building",
+              terrainProps: Array.isArray(payload.terrain_props) ? payload.terrain_props : [],
+              roverColorFn: (r) => {
+                if (r.active === false) return "#fb7185";
+                if (compEn) return r.team === "beta" ? "#fb923c" : "#38bdf8";
+                if (r.unit_class === "tech") return "#f59e0b";
+                if (r.unit_class === "medic") return "#34d399";
+                if (r.unit_class === "mapper") return "#a78bfa";
+                return "#38bdf8";
+              },
+            });
+            return;
+          } catch (err) {
+            console.error("Analytics 3D render fallback:", err);
+          }
+        }
+      }
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#040710";
+      ctx.fillRect(0, 0, w, h);
+      const pad = 28;
+      const scale = Math.min((w - pad * 2) / (worldH * 2), (h - pad * 2) / (worldH * 2));
+      const toPx = (x, y) => [w * 0.5 + x * scale, h * 0.5 - y * scale];
+
+      // Unified 2D Replay Floor Selector (F1, F2, F3, F4 ALL share the exact same rich 2D renderer!)
+      const isUpperAn = analyticsFloorFocus >= 2;
+      const floorsAn2d = Array.isArray((fObj && fObj.floors) || payload.floors)
+        ? ((fObj && fObj.floors) || payload.floors)
+        : [];
+      const activeFloorAn = isUpperAn
+        ? (floorsAn2d.find((f) => Number(f.floor) === analyticsFloorFocus) || {
+            floor: analyticsFloorFocus, title: `Level ${analyticsFloorFocus}`, coverage_pct: 0, walls: [], survivors: [],
+          })
+        : null;
+
+      // Crisp background metric grid
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+      ctx.lineWidth = 1;
+      const stepG = arenaH >= 25 ? 5 : (arenaH >= 12 ? 2.5 : (arenaH >= 7 ? 2 : 1));
+      const startG = Math.ceil(-worldH / stepG) * stepG;
+      for (let g = startG; g <= worldH; g += stepG) {
+        const [x0, y0] = toPx(g, -worldH);
+        const [x1, y1] = toPx(g, worldH);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        const [hx0, hy0] = toPx(-worldH, g);
+        const [hx1, hy1] = toPx(worldH, g);
+        ctx.beginPath(); ctx.moveTo(hx0, hy0); ctx.lineTo(hx1, hy1); ctx.stroke();
+      }
+
+      const compEnabled = Boolean(((fObj && fObj.competitive_stats) || src.competitive_stats || {}).enabled);
+      const gB64 = isUpperAn ? (activeFloorAn.grid_b64 || null) : ((fObj && fObj.grid_b64) || payload.grid_b64);
+      const sB64 = isUpperAn ? (activeFloorAn.sem_b64 || null) : ((fObj && fObj.sem_b64) || payload.sem_b64);
+      const tB64 = (!isUpperAn && !isReplay && !loadedRecording && compEnabled) ? payload.team_b64 : null;
+      const nCells = isUpperAn
+        ? Number(activeFloorAn.num_cells || payload.num_cells || 0)
+        : Number((fObj && fObj.num_cells) || payload.num_cells || ((fObj && fObj.grid) ? fObj.grid.length : (payload.grid ? payload.grid.length : 0)));
+      const gridKey = `f${analyticsFloorFocus}|${src.map_version || 0}|${(fObj && fObj.step) ?? payload.step ?? 0}|${loadedRecording ? 1 : 0}|${compEnabled ? 1 : 0}|${upToIdx}`;
+
+      if (nCells > 0) {
+        if (gridKey !== lastMapGridKey) {
+          if (mapOffCanvas.width !== nCells || mapOffCanvas.height !== nCells) {
+            mapOffCanvas.width = nCells;
+            mapOffCanvas.height = nCells;
+            mapOffImgData = mapOffCtx.createImageData(nCells, nCells);
+          }
+          const data = mapOffImgData.data;
+          data.fill(0);
+          const gFlat = decodeB64Bytes(gB64);
+          const sFlat = decodeB64Bytes(sB64);
+          const tFlat = decodeB64Bytes(tB64);
+          if (gFlat && gFlat.length >= nCells * nCells) {
+            for (let r = 0; r < nCells; r++) {
+              const dstOff = (nCells - 1 - r) * nCells;
+              const srcOff = r * nCells;
+              for (let c = 0; c < nCells; c++) {
+                const idx = srcOff + c;
+                const gc = gFlat[idx];
+                if (gc === 0) continue;
+                const sv = sFlat ? sFlat[idx] : 0;
+                const p = (dstOff + c) * 4;
+                if (sv === SEM_WALL) { data[p] = 56; data[p + 1] = 189; data[p + 2] = 248; data[p + 3] = 140; }
+                else if (sv === SEM_STATIC_OBS) { data[p] = 251; data[p + 1] = 146; data[p + 2] = 60; data[p + 3] = 165; }
+                else if (sv === SEM_DYNAMIC_OBS) { data[p] = 251; data[p + 1] = 113; data[p + 2] = 133; data[p + 3] = 110; }
+                else if (sv === SEM_HAZARD) { data[p] = 251; data[p + 1] = 191; data[p + 2] = 36; data[p + 3] = 65; }
+                else if (gc === 2) { data[p] = 96; data[p + 1] = 165; data[p + 2] = 250; data[p + 3] = 130; }
+                else {
+                  const tm = tFlat ? tFlat[idx] : 0;
+                  if (tm === 1) { data[p] = 56; data[p + 1] = 189; data[p + 2] = 248; data[p + 3] = 60; }
+                  else if (tm === 2) { data[p] = 251; data[p + 1] = 146; data[p + 2] = 60; data[p + 3] = 60; }
+                  else { data[p] = 26; data[p + 1] = 38; data[p + 2] = 62; data[p + 3] = 185; }
+                }
+              }
+            }
+          } else {
+            const grid = (fObj && fObj.grid) || payload.grid || [];
+            const semGrid = (fObj && fObj.semantic_grid) || payload.semantic_grid || [];
+            for (let r = 0; r < grid.length; r++) {
+              const rowG = grid[r];
+              const rowS = semGrid[r] || [];
+              const dstOff = (nCells - 1 - r) * nCells;
+              for (let c = 0; c < rowG.length; c++) {
+                const gVal = Number(rowG[c] ?? GRID_UNEXPLORED);
+                if (gVal === GRID_UNEXPLORED) continue;
+                const sVal = Number(rowS[c] ?? SEM_UNKNOWN);
+                const p = (dstOff + c) * 4;
+                if (sVal === SEM_WALL) { data[p] = 56; data[p + 1] = 189; data[p + 2] = 248; data[p + 3] = 140; }
+                else if (sVal === SEM_STATIC_OBS) { data[p] = 251; data[p + 1] = 146; data[p + 2] = 60; data[p + 3] = 165; }
+                else if (sVal === SEM_DYNAMIC_OBS) { data[p] = 251; data[p + 1] = 113; data[p + 2] = 133; data[p + 3] = 110; }
+                else if (sVal === SEM_HAZARD) { data[p] = 251; data[p + 1] = 191; data[p + 2] = 36; data[p + 3] = 65; }
+                else if (gVal === GRID_OCCUPIED) { data[p] = 96; data[p + 1] = 165; data[p + 2] = 250; data[p + 3] = 130; }
+                else { data[p] = 26; data[p + 1] = 38; data[p + 2] = 62; data[p + 3] = 185; }
+              }
+            }
+          }
+          mapOffCtx.putImageData(mapOffImgData, 0, 0);
+          lastMapGridKey = gridKey;
+        }
+        const [gx0, gy0] = toPx(-worldH, worldH);
+        const spanPx = worldH * 2 * scale;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(mapOffCanvas, gx0, gy0, spanPx, spanPx);
+        ctx.restore();
+      }
+
+      // Unified 2D Terrain & Mega City Props in Replay View (roads, rivers, parks, plazas, water pools)
+      const anProps = Array.isArray(payload.terrain_props) ? payload.terrain_props : [];
+      if (!isUpperAn && anProps.length) {
+        for (const tp of anProps) {
+          if (tp.kind === "water_pool" || tp.kind === "park" || tp.kind === "plaza") {
+            const [cx, cy] = toPx(Number(tp.x || 0), Number(tp.y || 0));
+            const rPx = Math.max(3, Number(tp.radius_m ?? tp.radius ?? 4) * scale);
+            ctx.save();
+            ctx.beginPath(); ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+            ctx.fillStyle = tp.kind === "water_pool" ? "rgba(14,165,233,0.28)" : (tp.kind === "park" ? "rgba(16,185,129,0.24)" : "rgba(148,163,184,0.16)");
+            ctx.fill();
+            ctx.restore();
+          } else if (tp.kind === "road" || tp.kind === "river" || tp.kind === "scorch_trench") {
+            const [x0, y0] = toPx(Number(tp.x1 || 0), Number(tp.y1 || 0));
+            const [x1, y1] = toPx(Number(tp.x2 || 0), Number(tp.y2 || 0));
+            const wPx = Math.max(3, Number(tp.width_m ?? tp.width ?? 4) * scale);
+            ctx.save();
+            ctx.strokeStyle = tp.kind === "river" ? "rgba(14,165,233,0.36)" : (tp.kind === "scorch_trench" ? "rgba(120,53,15,0.42)" : "rgba(71,85,105,0.34)");
+            ctx.lineWidth = wPx; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      // Arena perimeter border
+      const [bx0, by0] = toPx(-arenaH, arenaH);
+      const [bx1, by1] = toPx(arenaH, -arenaH);
+      ctx.strokeStyle = "#fb923c";
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
+
+      // Command Bay + Emerald Portal Doorway
+      const ent = src.entrance || { edge: "west", offset_m: 0, bay_depth_m: 1.4, bay_width_m: 2.8, door_width_m: 2.2 };
+      const bayW = Number(ent.bay_width_m || 2.8);
+      const bayD = Number(ent.bay_depth_m || 1.4);
+      const doorW = Number(ent.door_width_m || 2.2);
+      const maxOff = Math.max(0, arenaH - bayW * 0.5 - 0.25);
+      const off = Math.max(-maxOff, Math.min(maxOff, Number(ent.offset_m || 0)));
+      let pTL, pBR, d1, d2;
+      if (ent.edge === "west") {
+        pTL = toPx(-arenaH - bayD, off + bayW * 0.5); pBR = toPx(-arenaH, off - bayW * 0.5);
+        d1 = toPx(-arenaH, off - doorW * 0.5); d2 = toPx(-arenaH, off + doorW * 0.5);
+      } else if (ent.edge === "east") {
+        pTL = toPx(arenaH, off + bayW * 0.5); pBR = toPx(arenaH + bayD, off - bayW * 0.5);
+        d1 = toPx(arenaH, off - doorW * 0.5); d2 = toPx(arenaH, off + doorW * 0.5);
+      } else if (ent.edge === "south") {
+        pTL = toPx(off - bayW * 0.5, -arenaH); pBR = toPx(off + bayW * 0.5, -arenaH - bayD);
+        d1 = toPx(off - doorW * 0.5, -arenaH); d2 = toPx(off + doorW * 0.5, -arenaH);
+      } else {
+        pTL = toPx(off - bayW * 0.5, arenaH + bayD); pBR = toPx(off + bayW * 0.5, arenaH);
+        d1 = toPx(off - doorW * 0.5, arenaH); d2 = toPx(off + doorW * 0.5, arenaH);
+      }
+      ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
+      ctx.fillRect(pTL[0], pTL[1], pBR[0] - pTL[0], pBR[1] - pTL[1]);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(pTL[0], pTL[1], pBR[0] - pTL[0], pBR[1] - pTL[1]);
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(d1[0], d1[1]); ctx.lineTo(d2[0], d2[1]); ctx.stroke();
+
+      // Crisp vector walls & obstacles (discovered only in live/replay frame; ground truth fallback for legacy recordings)
+      const wallsArr = isUpperAn
+        ? (Array.isArray(activeFloorAn.walls) ? activeFloorAn.walls : [])
+        : ((fObj && Array.isArray(fObj.walls))
+            ? fObj.walls
+            : (Array.isArray(src.walls) ? src.walls : (loadedRecording && Array.isArray(loadedRecording.ground_truth_walls) ? loadedRecording.ground_truth_walls : [])));
+      for (const seg of wallsArr) {
+        const [p1x, p1y] = toPx(Number(seg.x1 || 0), Number(seg.y1 || 0));
+        const [p2x, p2y] = toPx(Number(seg.x2 || 0), Number(seg.y2 || 0));
+        ctx.strokeStyle = seg.kind === "obstacle" ? "#fb923c" : "#38bdf8";
+        ctx.lineWidth = Math.max(2.2, Math.min(6.5, (Number(seg.thickness) || 0.24) * scale));
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(p1x, p1y); ctx.lineTo(p2x, p2y); ctx.stroke();
+      }
+
+      for (const ng of (src.no_go_zones || [])) {
+        const [nx, ny] = toPx(Number(ng.x || 0), Number(ng.y || 0));
+        const radPx = Math.max(10, Number(ng.radius_m || 2.0) * scale);
+        ctx.save();
+        ctx.fillStyle = "rgba(251, 113, 133, 0.14)";
+        ctx.strokeStyle = "#fb7185";
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(nx, ny, radPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#fda4af";
+        ctx.font = "700 10px Inter, Segoe UI, sans-serif";
+        ctx.fillText(ng.label || "NO-GO", nx - 18, ny + 3);
+        ctx.restore();
+      }
+
+      for (const wp of (src.priority_waypoints || [])) {
+        const [wx, wy] = toPx(Number(wp.x || 0), Number(wp.y || 0));
+        ctx.save();
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy - 8); ctx.lineTo(wx + 7, wy); ctx.lineTo(wx, wy + 8); ctx.lineTo(wx - 7, wy);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const enc of (src.closed_enclosures || [])) {
+        const cx = Array.isArray(enc.center) ? Number(enc.center[0] || 0) : 0;
+        const cy = Array.isArray(enc.center) ? Number(enc.center[1] || 0) : 0;
+        const ew = Number(enc.width_m || 0);
+        const ed = Number(enc.depth_m || 0);
+        if (ew > 0 && ed > 0) {
+          const [tlx, tly] = toPx(cx - ew * 0.5, cy + ed * 0.5);
+          const [brx, bry] = toPx(cx + ew * 0.5, cy - ed * 0.5);
+          ctx.save();
+          ctx.fillStyle = "rgba(251, 113, 133, 0.08)";
+          ctx.strokeStyle = "rgba(251, 113, 133, 0.55)";
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 1.2;
+          ctx.fillRect(tlx, tly, brx - tlx, bry - tly);
+          ctx.strokeRect(tlx, tly, brx - tlx, bry - tly);
+          ctx.restore();
+        }
+      }
+
+      // Glowing Best Rescue Paths + Active Medic Approach Paths
+      const paths = isUpperAn ? [] : ((fObj && fObj.rescue_paths) || payload.rescue_paths || []);
+      for (const rp of paths) {
+        const wps = rp.waypoints || [];
+        const stKey = String(rp.status || "discovered");
+        const distTxt = rp.distance_m ? ` · ${Number(rp.distance_m).toFixed(1)}m` : "";
+        if (wps.length >= 2) {
+          if (stKey === "rescued") {
+            drawAnalyticsRescueRibbon(ctx, wps, toPx, {
+              glowColor: "rgba(250, 204, 21, 0.14)",
+              coreColor: "rgba(250, 204, 21, 0.72)",
+              dash: [4, 5],
+              coreWidth: 2.2,
+              glowWidth: 5.5,
+              labelText: `${rp.survivor_id} RESCUED ✓${distTxt}`,
+            });
+          } else if (stKey === "carried") {
+            drawAnalyticsRescueRibbon(ctx, wps, toPx, {
+              glowColor: "rgba(250, 204, 21, 0.30)",
+              coreColor: "#fbbf24",
+              dash: [9, 5],
+              coreWidth: 3.4,
+              glowWidth: 9.5,
+              labelText: `${rp.survivor_id} EXTRACTING${distTxt}`,
+            });
+          } else {
+            drawAnalyticsRescueRibbon(ctx, wps, toPx, {
+              glowColor: "rgba(52, 211, 153, 0.28)",
+              coreColor: "#34d399",
+              dash: [9, 5],
+              coreWidth: 3.2,
+              glowWidth: 9.0,
+              labelText: `${rp.survivor_id} BEST PATH${distTxt}`,
+            });
+          }
+        }
+        const mWps = rp.medic_waypoints || [];
+        if (mWps.length >= 2 && stKey === "assigned") {
+          drawAnalyticsRescueRibbon(ctx, mWps, toPx, {
+            glowColor: "rgba(56, 189, 248, 0.22)",
+            coreColor: "#67e8f9",
+            dash: [5, 4],
+            coreWidth: 2.3,
+            glowWidth: 6.0,
+            labelText: rp.medic_id != null ? `R${rp.medic_id} → ${rp.survivor_id}` : "",
+          });
+        }
+      }
+
+      const survsAn2D = isUpperAn ? (activeFloorAn.survivors || []) : ((fObj && fObj.survivors) || payload.survivors || []);
+      for (const sv of survsAn2D) {
+        if (!sv.discovered || sv.x == null || sv.y == null) continue;
+        const [sx, sy] = toPx(sv.x, sv.y);
+        const isRescued = sv.status === "rescued";
+        const col = isRescued ? "#fbbf24" : "#34d399";
+        ctx.fillStyle = isRescued ? "rgba(251, 191, 36, 0.22)" : "rgba(52, 211, 153, 0.22)";
+        ctx.beginPath(); ctx.arc(sx, sy, 12.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(sx, sy, 8.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(sx, sy, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.font = "700 11px Inter, Segoe UI, sans-serif";
+        ctx.fillText(isRescued ? `${sv.id} ✓` : sv.id, sx + 11, sy + 4);
+      }
+
+      for (const hz of (isUpperAn ? [] : ((fObj && fObj.hazards) || payload.hazards || []))) {
+        if (!hz.discovered || hz.x == null || hz.y == null) continue;
+        const [hx, hy] = toPx(hz.x, hz.y);
+        const radPx = Math.max(9, Number(hz.radius_m || 0.45) * scale);
+        ctx.fillStyle = "rgba(251, 191, 36, 0.16)";
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(hx, hy, radPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#fbbf24";
+        ctx.font = "700 10px Inter, Segoe UI, sans-serif";
+        ctx.fillText(hz.id || "HAZ-1", hx + radPx + 4, hy + 3);
+      }
+
+      const dynXy = isUpperAn ? null : (fObj ? fObj.dynamic_xy : payload.dynamic_xy);
+      if (Array.isArray(dynXy) && dynXy.length >= 2) {
+        const [dx, dy] = toPx(dynXy[0], dynXy[1]);
+        ctx.save();
+        ctx.strokeStyle = "rgba(251, 113, 133, 0.45)";
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(dx, dy, Math.max(10, 0.45 * scale), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = "#fb7185";
+        ctx.beginPath(); ctx.arc(dx, dy, 6.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fda4af";
+        ctx.font = "700 10px Inter, Segoe UI, sans-serif";
+        ctx.fillText("DYN", dx + 9, dy + 3);
+      }
+
+      const allRobotsAn = (fObj && fObj.robots) || payload.robots || [];
+      const curAnFloor = isUpperAn ? analyticsFloorFocus : 1;
+      const robots = allRobotsAn.filter((r) => Number(r.floor || 1) === curAnFloor);
+      ctx.save();
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.30)";
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1.3;
+      const pairs = Array.isArray((fObj && fObj.comms_pairs) || payload.comms_pairs)
+        ? ((fObj && fObj.comms_pairs) || payload.comms_pairs)
+        : [];
+      const byId = new Map(robots.map((r, idx) => [r.id ?? idx, r]));
+      for (const [idA, idB] of pairs) {
+        const ra = byId.get(idA);
+        const rb = byId.get(idB);
+        if (ra && rb && ra.active && rb.active) {
+          const [x1, y1] = toPx(ra.x, ra.y);
+          const [x2, y2] = toPx(rb.x, rb.y);
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      const liveTrails = (!loadedRecording && Array.isArray(payload.trails)) ? payload.trails : null;
+      const slice = loadedRecording ? frames.slice(0, Math.max(1, upToIdx + 1)) : null;
+
+      for (const r of robots) {
+        const isSel = selectedRoverId === r.id;
+        let trail = [];
+        if (liveTrails && liveTrails[r.id]) {
+          trail = liveTrails[r.id];
+        } else if (slice) {
+          for (const fr of slice) {
+            const match = (fr.robots || []).find((x) => x.id === r.id);
+            if (!match) continue;
+            const prev = trail[trail.length - 1];
+            if (!prev || Math.hypot(match.x - prev[0], match.y - prev[1]) > 0.25) {
+              trail.push([match.x, match.y]);
+            }
+          }
+        }
+        if (trail.length > 1) {
+          ctx.strokeStyle = isSel ? "rgba(56, 189, 248, 0.9)" : (r.team === "beta" ? "rgba(251, 146, 60, 0.36)" : "rgba(167, 139, 250, 0.32)");
+          ctx.lineWidth = isSel ? 2.4 : 1.3;
+          ctx.beginPath();
+          trail.forEach(([tx, ty], i) => {
+            const [px, py] = toPx(tx, ty);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+        }
+
+        const [rx, ry] = toPx(r.x || 0, r.y || 0);
+        if (isSel) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.arc(rx, ry, 14, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+
+        let rFill = "#38bdf8";
+        if (!r.active) rFill = "#ef4444";
+        else if (r.team === "beta") rFill = "#fb923c";
+        else if (r.role === "relay" || r.role === "charging") rFill = "#f59e0b";
+        else if (r.unit_class === "tech") rFill = "#f59e0b";
+        else if (r.unit_class === "medic") rFill = "#10b981";
+        else if (r.unit_class === "mapper") rFill = "#a78bfa";
+
+        if (r.carrying_survivor_id) {
+          ctx.strokeStyle = "#f59e0b";
+          ctx.lineWidth = 2.0;
+          ctx.beginPath(); ctx.arc(rx, ry, 11, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        const yaw = Number(r.yaw || 0);
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.rotate(-yaw);
+        ctx.fillStyle = rFill;
+        ctx.strokeStyle = "#090b0f";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(9.0, 0);
+        ctx.lineTo(-6.0, 5.8);
+        ctx.lineTo(-3.5, 0);
+        ctx.lineTo(-6.0, -5.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        if (r.active) {
+          ctx.fillStyle = "#f8fafc";
+          ctx.beginPath(); ctx.arc(3.8, 0, 1.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.fillStyle = "rgba(238, 242, 246, 0.84)";
+        ctx.font = "600 9.5px Consolas, ui-monospace, monospace";
+        ctx.fillText(`R${r.id}`, rx + 9, ry - 6);
+      }
+
+      // Precision CAD metric scale bar
+      const barMeters = arenaH >= 20 ? 10 : 5;
+      const barPx = barMeters * scale;
+      const sbX = 18, sbY = mapCanvas.height - 16;
+      ctx.save();
+      ctx.fillStyle = "rgba(9, 11, 15, 0.80)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.lineWidth = 1;
+      ctx.fillRect(sbX - 6, sbY - 16, barPx + 44, 22);
+      ctx.strokeRect(sbX - 6, sbY - 16, barPx + 44, 22);
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(sbX, sbY - 7); ctx.lineTo(sbX, sbY - 2);
+      ctx.lineTo(sbX + barPx, sbY - 2);
+      ctx.lineTo(sbX + barPx, sbY - 7);
+      ctx.stroke();
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "600 10px Consolas, ui-monospace, monospace";
+      ctx.fillText(`${barMeters}m`, sbX + barPx + 6, sbY - 2);
+      ctx.restore();
+
+      // Subtle arena dimensions HUD badge in bottom-right corner
+      const hudTxt = `${(arenaH * 2).toFixed(0)}m × ${(arenaH * 2).toFixed(0)}m · Step ${(fObj && fObj.step) ?? payload.step ?? 0}`;
+      ctx.font = "600 10.5px Inter, Segoe UI, sans-serif";
+      const hw = ctx.measureText(hudTxt).width;
+      ctx.fillStyle = "rgba(4, 7, 16, 0.82)";
+      ctx.beginPath();
+      ctx.roundRect(w - hw - 26, h - 30, hw + 16, 20, 6);
+      ctx.fill();
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillText(hudTxt, w - hw - 18, h - 16);
+    }
+
+    function syncResponsiveChartCanvas(canvas, cssHeight = 190) {
+      const targetW = Math.max(320, Math.round(canvas.clientWidth || 680));
+      if (canvas.width !== targetW || canvas.height !== cssHeight) {
+        canvas.width = targetW;
+        canvas.height = cssHeight;
+        return true;
+      }
+      return false;
+    }
+
+    function drawCurve(history, targetCov, markerIdx) {
+      const canvas = document.getElementById("curveCanvas");
+      const resized = syncResponsiveChartCanvas(canvas, 190);
+      const cKey = `${canvas.width}|${history ? history.length : 0}|${history && history.length ? history[history.length - 1].step : 0}|${targetCov}|${markerIdx}|${pinnedRuns.length}`;
+      if (!resized && cKey === lastCurveKey) return;
+      lastCurveKey = cKey;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      const padL = 40, padR = 12, padT = 12, padB = 24;
+      const pw = w - padL - padR;
+      const ph = h - padT - padB;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#040710";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.11)";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "10px Inter, Segoe UI, sans-serif";
+      for (const p of [0, 50, 100]) {
+        const y = padT + ph * (1 - p / 100);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        ctx.fillText(`${p}%`, 6, y + 3);
+      }
+
+      const gy = padT + ph * (1 - Math.max(0, Math.min(100, targetCov)) / 100);
+      ctx.save();
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.42)";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(w - padR, gy); ctx.stroke();
+      ctx.restore();
+
+      const hasLive = history && history.length >= 2;
+      if (!hasLive && !pinnedRuns.length) {
+        ctx.fillStyle = "#64748b";
+        ctx.fillText("Collecting exploration curve…", padL + 10, padT + 20);
+        return;
+      }
+
+      let maxLen = hasLive ? history.length : 2;
+      for (const pr of pinnedRuns) {
+        if (Array.isArray(pr.points) && pr.points.length > maxLen) maxLen = pr.points.length;
+      }
+      const yOf = (v) => padT + ph * (1 - Math.max(0, Math.min(100, Number(v) || 0)) / 100);
+
+      pinnedRuns.forEach((pr, pIdx) => {
+        const pts = pr.points || [];
+        if (pts.length < 2) return;
+        ctx.save();
+        ctx.strokeStyle = PIN_COLORS[pIdx % PIN_COLORS.length];
+        ctx.lineWidth = 1.7;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        pts.forEach((pt, i) => {
+          const x = padL + (i / Math.max(1, maxLen - 1)) * pw;
+          const y = yOf(pt.coverage);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      if (hasLive) {
+        const denom = Math.max(1, (pinnedRuns.length ? maxLen : history.length) - 1);
+        const xOf = (i) => padL + (i / denom) * pw;
+
+        const line = (fn, color, dash = []) => {
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2;
+          ctx.setLineDash(dash);
+          ctx.beginPath();
+          history.forEach((pt, i) => {
+            const x = xOf(i), y = yOf(fn(pt));
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        line((p) => (p.active || 0) * 10, "#34d399", [3, 3]);
+        line((p) => p.mean_rover_cov || 0, "#a78bfa");
+        line((p) => p.coverage || 0, "#38bdf8");
+
+        if (markerIdx !== null && markerIdx >= 0 && markerIdx < history.length) {
+          const mx = xOf(markerIdx);
+          ctx.strokeStyle = "#fbbf24";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(mx, padT); ctx.lineTo(mx, padT + ph); ctx.stroke();
+        }
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText(`Step ${history[0].step}`, padL, h - 6);
+        const endLbl = `Step ${history[history.length - 1].step}`;
+        ctx.fillText(endLbl, w - padR - ctx.measureText(endLbl).width, h - 6);
+      }
+    }
+
+    function drawBench(results) {
+      const canvas = document.getElementById("benchCanvas");
+      syncResponsiveChartCanvas(canvas, 190);
+      const ctx = canvas.getContext("2d");
+      const strip = document.getElementById("benchStrip");
+      const w = canvas.width;
+      const h = canvas.height;
+      const padL = 40, padR = 12, padT = 18, padB = 26;
+      const pw = w - padL - padR;
+      const ph = h - padT - padB;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#040710";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.11)";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "10px Inter, Segoe UI, sans-serif";
+      for (const p of [0, 50, 100]) {
+        const y = padT + ph * (1 - p / 100);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        ctx.fillText(`${p}%`, 6, y + 3);
+      }
+
+      if (!results || !results.length) {
+        ctx.fillStyle = "#64748b";
+        ctx.fillText("Click 'Run 6-Trial Benchmark' to compare Fault Modes + RL Policy vs Voronoi+A* & Greedy", padL + 10, padT + 20);
+        strip.innerHTML = "";
+        return;
+      }
+
+      const list = results.slice(0, 8);
+      const slot = pw / list.length;
+      const bw = Math.min(20, Math.max(8, slot * 0.28));
+      strip.innerHTML = "";
+
+      list.forEach((item, idx) => {
+        const cov = Math.max(0, Math.min(100, Number(item.reachable_coverage_pct ?? item.final_coverage_pct ?? 95)));
+        const effRaw = Number(item.efficiency_score ?? 75);
+        const eff = Math.max(0, Math.min(100, effRaw <= 1 ? effRaw * 100 : effRaw));
+        const full = item.scenario || item.label || `Scenario ${idx + 1}`;
+        const cleanLbl = item.label || `Trial ${idx + 1}`;
+        const tag = cleanLbl.length > 16 ? cleanLbl.slice(0, 15) + "…" : cleanLbl;
+
+        const cx = padL + idx * slot + slot * 0.5;
+        const h1 = (cov / 100) * ph;
+        const h2 = (eff / 100) * ph;
+
+        ctx.fillStyle = item.policy === "rl_policy" ? "#a78bfa" : (item.policy === "greedy" ? "#38bdf8" : "#34d399");
+        ctx.fillRect(cx - bw - 1.5, padT + ph - h1, bw, h1);
+        ctx.fillStyle = "#fb923c";
+        ctx.fillRect(cx + 1.5, padT + ph - h2, bw, h2);
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "9.5px Inter, Segoe UI, sans-serif";
+        const t1 = `${Math.round(cov)}%`;
+        const t2 = `${Math.round(eff)}`;
+        ctx.fillText(t1, cx - bw - 1.5 + bw * 0.5 - ctx.measureText(t1).width * 0.5, Math.max(10, padT + ph - h1 - 3));
+        ctx.fillText(t2, cx + 1.5 + bw * 0.5 - ctx.measureText(t2).width * 0.5, Math.max(10, padT + ph - h2 - 3));
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText(tag, cx - ctx.measureText(tag).width * 0.5, h - 7, Math.max(40, slot - 6));
+
+        const chip = document.createElement("span");
+        chip.className = "bench-chip";
+        const s85 = item.steps_to_85_pct != null ? ` · 85%@s${item.steps_to_85_pct}` : "";
+        const survTxt = item.survivors_found != null ? ` · ${item.survivors_found}F/${item.survivors_rescued ?? 0}R` : "";
+        chip.title = `${full} | Final ${Number(item.final_coverage_pct ?? cov).toFixed(1)}%`;
+        chip.innerHTML = `<strong>${cleanLbl}</strong>: ${cov.toFixed(1)}% · eff ${eff.toFixed(0)}${s85}${survTxt}`;
+        strip.appendChild(chip);
+      });
+    }
+
+    function renderTriageAndEnclosures(survivors, hazards, enclosures, inacPct) {
+      const box = document.getElementById("triageBadges");
+      box.innerHTML = "";
+      for (const s of (survivors || [])) {
+        const el = document.createElement("span");
+        const st = String(s.status || (s.discovered ? "discovered" : "hidden"));
+        const tLvl = String(s.triage_level || "stable");
+        const hpTxt = typeof s.health_pct === "number" ? ` · ${Math.round(s.health_pct)}%` : "";
+        let cls = "";
+        if (st === "rescued") cls = "rescued";
+        else if (s.discovered && tLvl === "critical") cls = "crit";
+        else if (s.discovered && tLvl === "urgent") cls = "urg";
+        else if (s.discovered) cls = "found";
+        el.className = `t-badge ${cls}`;
+        el.textContent = st === "rescued"
+          ? `${s.id}: RESCUED (s${s.rescued_step ?? "?"})`
+          : (s.discovered ? `${s.id}: ${st.toUpperCase()} · ${tLvl.toUpperCase()}${hpTxt}` : `${s.id}: SEARCHING`);
+        box.appendChild(el);
+      }
+      for (const h of (hazards || [])) {
+        const el = document.createElement("span");
+        el.className = `t-badge ${h.discovered ? "haz" : ""}`;
+        el.textContent = `${h.id || "HAZ-1"}: r=${Number(h.radius_m || 0.45).toFixed(2)}m${h.discovered ? " (ACTIVE)" : ""}`;
+        box.appendChild(el);
+      }
+      if ((enclosures && enclosures.length > 0) || Number(inacPct || 0) > 0) {
+        const eBadge = document.createElement("span");
+        eBadge.className = "t-badge enc";
+        eBadge.textContent = `Closed Enclosures: ${(enclosures || []).length} (${Number(inacPct || 0).toFixed(1)}% inac.)`;
+        box.appendChild(eBadge);
+      }
+
+      const encList = document.getElementById("enclosureList");
+      encList.innerHTML = "";
+      for (const e of (enclosures || [])) {
+        const c = Array.isArray(e.center) ? `(${Number(e.center[0]).toFixed(1)}, ${Number(e.center[1]).toFixed(1)})` : "";
+        const pill = document.createElement("span");
+        pill.className = "enc-pill";
+        pill.textContent = `${e.id} ${c}: ${Number(e.width_m || 0).toFixed(1)}×${Number(e.depth_m || 0).toFixed(1)}m · ${Number(e.area_m2 || 0).toFixed(1)}m² (${Number(e.area_pct || 0).toFixed(1)}%)`;
+        encList.appendChild(pill);
+      }
+    }
+
+    async function setFocusedRover(nextId) {
+      selectedRoverId = nextId;
+      try {
+        await fetch("/api/control", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "focus_robot", robot_id: nextId }),
+        });
+      } catch (_) {}
+      renderAll();
+    }
+
+    function renderTable(robots) {
+      const tbody = document.getElementById("roverRows");
+      const filter = document.getElementById("roverFilter").value;
+
+      const enriched = (robots || []).map((r) => {
+        const hasTgt = Array.isArray(r.target) && r.target.length >= 2;
+        const tgtDist = (r.active && hasTgt)
+          ? Math.hypot(Number(r.target[0]) - Number(r.x || 0), Number(r.target[1]) - Number(r.y || 0))
+          : -1;
+        const statusRank = !r.active ? 0 : (r.role === "relay" ? 1 : 2);
+        return { ...r, _hasTgt: hasTgt, _tgtDist: tgtDist, _statusRank: statusRank };
+      });
+
+      enriched.sort((a, b) => {
+        let va, vb;
+        if (sortKey === "status") { va = a._statusRank; vb = b._statusRank; }
+        else if (sortKey === "distance_m") { va = Number(a.distance_m || 0); vb = Number(b.distance_m || 0); }
+        else if (sortKey === "local_cov_pct") { va = Number(a.local_cov_pct || 0); vb = Number(b.local_cov_pct || 0); }
+        else if (sortKey === "target_dist") { va = a._tgtDist; vb = b._tgtDist; }
+        else if (sortKey === "battery_pct") { va = Number(a.battery_pct ?? 100); vb = Number(b.battery_pct ?? 100); }
+        else { va = Number(a.id ?? 0); vb = Number(b.id ?? 0); }
+        return sortAsc ? (va - vb) : (vb - va);
+      });
+
+      const rowsHtml = [];
+      for (const r of enriched) {
+        const bat = Number(r.battery_pct ?? 100);
+        const spin = r.active && Math.abs(Number(r.w_ang || 0)) > 1.7 && Number(r.v_lin || 0) < 0.6;
+        const low = bat < 20 || r.role === "relay";
+
+        if (filter === "active" && !r.active) continue;
+        if (filter === "fault" && r.active) continue;
+        if (filter === "alerts" && !(spin || low)) continue;
+
+        const trCls = `${!r.active ? "fault-row" : ""} ${selectedRoverId === r.id ? "sel-row" : ""}`.trim();
+        const cls = String(r.unit_class || "standard").toLowerCase();
+        const teamLbl = r.team && r.team !== "unified" ? ` · ${r.team.toUpperCase()}` : "";
+        const mState = String(r.mission_state || (r.active ? r.role : "faulted")).replace(/_/g, " ").toUpperCase();
+        const carryLbl = r.carrying_survivor_id ? ` (${r.carrying_survivor_id})` : "";
+        const distStr = r._tgtDist >= 0 ? `${r._tgtDist.toFixed(1)}m` : "—";
+        const odom = Number(r.distance_m || 0).toFixed(2);
+        const localCov = Number(r.local_cov_pct || 0).toFixed(1);
+        const cellCnt = Number(r.cells_discovered_count || 0);
+        const isCharging = r.role === "charging" || r.mission_state === "rtb_charge" || r.mission_state === "dock_charging";
+        const statusClass = !r.active ? "off" : ((r.role === "relay" || isCharging) ? "relay" : "on");
+        const statusLabel = !r.active ? "FAULT" : (isCharging ? "CHARGE" : (r.role === "relay" ? "RELAY" : "ACTIVE"));
+        const expTip = (r.explain && r.explain.reason) ? String(r.explain.reason).replace(/"/g, "&quot;") : "";
+
+        const traitTxt = r.veteran_trait ? ` · ${r.veteran_trait}` : "";
+        const supTxt = r.o2_canisters != null ? ` (${r.o2_canisters} O2)` : "";
+        rowsHtml.push(`
+          <tr class="${trCls}" title="${expTip}" onclick="if(event.target.tagName!=='BUTTON') setFocusedRover(selectedRoverId===${r.id}?null:${r.id})">
+            <td><strong>${r.name || "Robot_" + r.id}</strong></td>
+            <td><span class="cls-tag cls-${cls}">${cls}</span><span style="color:#94a3b8;font-size:10.5px;">${teamLbl}${traitTxt}</span></td>
+            <td>
+              <button type="button" class="pill-btn ${statusClass}" onclick="toggleBot(${r.id})">${statusLabel}</button>
+              ${spin ? `<span class="spin-tag">SPIN</span>` : ""}
+            </td>
+            <td>${mState}${carryLbl}${supTxt}</td>
+            <td>(${Number(r.x || 0).toFixed(2)}m, ${Number(r.y || 0).toFixed(2)}m)</td>
+            <td>${odom} m</td>
+            <td title="${cellCnt} cells known locally">${localCov}% <span style="color:#64748b;font-size:11px;">(${cellCnt})</span></td>
+            <td>${distStr}</td>
+            <td>
+              <span class="bat-bar"><span class="bat-fill ${low ? "low" : ""}" style="width:${Math.max(0, Math.min(100, bat))}%"></span></span>
+              <span>${bat.toFixed(1)}%</span>
+            </td>
+          </tr>
+        `);
+      }
+      // Append active Air-Ground Micro-Drones to the telemetry table
+      const dronesAn = (livePayload && Array.isArray(livePayload.drones)) ? livePayload.drones : [];
+      for (const dr of dronesAn) {
+        const dbat = Number(dr.battery_pct ?? 100);
+        const dLow = dbat < 26;
+        const dSt = String(dr.state || "scouting").replace(/_/g, " ").toUpperCase();
+        rowsHtml.push(`
+          <tr style="background:rgba(56,189,248,0.04);">
+            <td><strong style="color:#7dd3fc;">${dr.name || ("UAV-" + dr.id)}</strong></td>
+            <td><span class="cls-tag cls-scout">UAV · F${dr.floor || 1}</span> <span style="color:#94a3b8;font-size:10.5px;">Micro-Drone</span></td>
+            <td><span class="pill-btn ${dr.state === "charging" ? "relay" : "on"}">${dr.state === "charging" ? "PAD CHARGE" : "AIRBORNE"}</span></td>
+            <td>${dSt}${dr.thermal_tags ? ` · ${dr.thermal_tags} TAGS` : ""}</td>
+            <td>(${Number(dr.x || 0).toFixed(2)}m, ${Number(dr.y || 0).toFixed(2)}m)</td>
+            <td>--</td>
+            <td>Thermal Cone</td>
+            <td>--</td>
+            <td>
+              <span class="bat-bar"><span class="bat-fill ${dLow ? "low" : ""}" style="width:${Math.max(0, Math.min(100, dbat))}%"></span></span>
+              <span>${dbat.toFixed(1)}%</span>
+            </td>
+          </tr>
+        `);
+      }
+      const nextHtml = rowsHtml.join("");
+      if (nextHtml !== lastTableHtml) {
+        tbody.innerHTML = nextHtml;
+        lastTableHtml = nextHtml;
+      }
+    }
+
+    function renderAll() {
+      syncTransportUI();
+      if (!livePayload && !loadedRecording) return;
+      const base = loadedRecording || livePayload;
+
+      if (livePayload && livePayload.focused_robot_id !== undefined && !isReplay && !loadedRecording) {
+        selectedRoverId = livePayload.focused_robot_id;
+      }
+
+      const act = activeFrame();
+      const fObj = act ? act.frame : null;
+      const fIdx = act ? act.idx : 0;
+
+      const step = fObj ? Number(fObj.step || 0) : Number(base.step || 0);
+      const cov = fObj ? Number(fObj.coverage || 0) : Number(base.coverage || 0);
+      const reachCov = fObj ? Number(fObj.reachable_cov ?? base.reachable_coverage_pct ?? cov) : Number(base.reachable_coverage_pct ?? cov);
+      const inacPct = Number(base.inaccessible_area_pct ?? 0);
+      const enclosures = Array.isArray((fObj && fObj.closed_enclosures) || base.closed_enclosures)
+        ? ((fObj && fObj.closed_enclosures) || base.closed_enclosures)
+        : [];
+      const stopReason = String(base.stop_reason || "active_exploration");
+      const autoStopped = Boolean(base.auto_stopped);
+
+      const solo = fObj ? Number(fObj.mean_rover_cov || 0) : Number(base.mean_rover_coverage_pct || 0);
+      const links = fObj ? Number(fObj.comms_links || 0) : Number(base.comms_links || 0);
+      const robots = (fObj && fObj.robots) || base.robots || [];
+      const survivors = (fObj && fObj.survivors) || base.survivors || [];
+      const hazards = (fObj && fObj.hazards) || base.hazards || [];
+      const paths = (fObj && fObj.rescue_paths) || base.rescue_paths || [];
+      const goal = Number(base.target_coverage_pct || 95);
+      const lift = Math.max(0, cov - solo);
+      const rem = Math.max(0, 100 - cov);
+
+      document.getElementById("policyPill").textContent = `POLICY: ${String(base.policy_mode || "voronoi_astar").toUpperCase()}`;
+
+      // Competitive Banner
+      const comp = (fObj && fObj.competitive_stats) || base.competitive_stats || { enabled: false };
+      const compBanner = document.getElementById("compBanner");
+      compBanner.classList.toggle("active", Boolean(comp.enabled));
+      const _bComp = document.getElementById("btnCompToggle");
+      if (_bComp) _bComp.textContent = comp.enabled ? "5v5: ACTIVE" : "5v5 Mode";
+      if (comp.enabled && comp.alpha && comp.beta) {
+        document.getElementById("cAlphaHead").textContent = `TEAM ALPHA (${comp.alpha.policy})`;
+        document.getElementById("cAlphaSub").textContent =
+          `${comp.alpha.coverage_pct.toFixed(1)}% territory · ${comp.alpha.survivors_found} found · ${comp.alpha.survivors_rescued} rescued · Score ${comp.alpha.score}`;
+        document.getElementById("cBetaHead").textContent = `TEAM BETA (${comp.beta.policy})`;
+        document.getElementById("cBetaSub").textContent =
+          `${comp.beta.coverage_pct.toFixed(1)}% territory · ${comp.beta.survivors_found} found · ${comp.beta.survivors_rescued} rescued · Score ${comp.beta.score}`;
+        document.getElementById("cLeaderPill").textContent = comp.leader === "Tied" ? "5V5 TIED" : `LEAD: ${comp.leader.toUpperCase()}`;
+      }
+
+      document.getElementById("focusPill").textContent =
+        selectedRoverId !== null ? `3D FOLLOW: ROBOT_${selectedRoverId}` : `ALL ${robots.length || 10} ROVERS`;
+
+      let rate10 = 0;
+      const histArr = (livePayload && livePayload.history) || [];
+      if (histArr.length >= 2) {
+        const cur = histArr[histArr.length - 1];
+        const prev = histArr[Math.max(0, histArr.length - 11)];
+        const ds = Math.max(1, Number(cur.step || 0) - Number(prev.step || 0));
+        rate10 = ((Number(cur.coverage || 0) - Number(prev.coverage || 0)) / ds) * 10;
+      }
+
+      document.getElementById("mapPill").textContent = String(base.scenario || "SWARM-X").toUpperCase();
+      const stopPill = document.getElementById("stopPill");
+      stopPill.textContent = stopReason;
+      stopPill.className = `pill ${autoStopped ? "stopped" : ""}`;
+
+      document.getElementById("kCov").textContent = `${cov.toFixed(1)}%`;
+      document.getElementById("kReachCov").textContent = `Reachable: ${reachCov.toFixed(1)}%`;
+
+      const rateEl = document.getElementById("kRate");
+      rateEl.textContent = `${rate10 >= 0 ? "+" : ""}${rate10.toFixed(2)}% / 10 steps`;
+      rateEl.className = rate10 > 0.25 ? "good" : (rate10 < 0 ? "bad" : "warn");
+
+      document.getElementById("kLift").textContent = `+${lift.toFixed(1)}%`;
+      document.getElementById("kLinks").textContent = `${links} active links`;
+      document.getElementById("kSolo").textContent = `Solo avg: ${solo.toFixed(1)}%`;
+
+      const activeCnt = robots.filter((r) => r.active).length;
+      const avgBat = robots.length ? robots.reduce((a, r) => a + Number(r.battery_pct ?? 100), 0) / robots.length : 100;
+      const rlMeta = (livePayload && livePayload.rl_policy) || { trained_episodes: 0, best_coverage_pct: 0 };
+
+      document.getElementById("kFleet").textContent = `${activeCnt} / ${robots.length || 10}`;
+      document.getElementById("kBat").textContent = `Avg battery: ${avgBat.toFixed(1)}%`;
+      document.getElementById("kRlInfo").textContent = `RL: ${rlMeta.trained_episodes} ep (best ${Number(rlMeta.best_coverage_pct || 0).toFixed(0)}%)`;
+
+      const foundCnt = survivors.filter((s) => s.discovered).length;
+      const rescuedCnt = survivors.filter((s) => s.status === "rescued").length;
+      document.getElementById("kStep").textContent = `Step ${step}`;
+      document.getElementById("kTriage").textContent = `${foundCnt}/${survivors.length} found · ${rescuedCnt} rescued`;
+
+      const stopEl = document.getElementById("kStopReason");
+      stopEl.textContent = stopReason;
+      stopEl.className = autoStopped ? "warn" : "good";
+
+      document.getElementById("bSolo").style.width = `${Math.min(100, solo)}%`;
+      document.getElementById("pSolo").textContent = `${solo.toFixed(1)}%`;
+      document.getElementById("bMesh").style.width = `${Math.min(100, lift * 2.5)}%`;
+      document.getElementById("pMesh").textContent = `+${lift.toFixed(1)}%`;
+      document.getElementById("bRem").style.width = `${Math.min(100, rem)}%`;
+      document.getElementById("pRem").textContent = `${rem.toFixed(1)}%`;
+
+      renderTriageAndEnclosures(survivors, hazards, enclosures, inacPct);
+
+      document.getElementById("diagStrip").innerHTML =
+        `<strong>${loadedRecording ? "Loaded File Replay" : (isReplay ? "Replay Frame" : "Live State")} (Step ${step} · <code>${stopReason}</code>):</strong> ` +
+        `Discovered <strong>${cov.toFixed(1)}%</strong> (reachable <strong>${reachCov.toFixed(1)}%</strong>, inaccessible <strong>${inacPct.toFixed(1)}%</strong>), ` +
+        `mesh adds <strong>+${lift.toFixed(1)}%</strong> across <strong>${links}</strong> links, ` +
+        `<strong>${foundCnt}/${survivors.length}</strong> survivors located, <strong>${rescuedCnt}</strong> extracted to Command Bay.`;
+
+      const hist = (livePayload && livePayload.history) || [];
+      const nTot = totalFrameCount();
+      const markerIdx = isReplay && hist.length
+        ? Math.min(hist.length - 1, Math.round((fIdx / Math.max(1, nTot - 1)) * (hist.length - 1)))
+        : null;
+
+      drawDiscoveredMap(base, fObj, fIdx);
+      drawCurve(hist, goal, markerIdx);
+      renderTable(robots);
+    }
+
+    async function toggleBot(id) {
+      await fetch("/api/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "toggle_robot", robot_id: id })
+      });
+      await fetchState();
+    }
+
+    async function bulkFault(makeActive) {
+      await fetch("/api/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: makeActive ? "recover_all" : "fault_all" })
+      });
+      await fetchState();
+    }
+
+    async function toggleCompetitive() {
+      const currentlyOn = Boolean(livePayload && livePayload.competitive_stats && livePayload.competitive_stats.enabled);
+      await fetch("/api/competitive/configure", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled: !currentlyOn,
+          alpha_policy: "voronoi_astar",
+          beta_policy: "rl_policy",
+          reset_run: true,
+        }),
+      });
+      loadedRecording = null;
+      isReplay = false;
+      showLabToast(!currentlyOn ? "Started 5v5 Competitive Mode" : "Returned to Unified Coop");
+      await fetchState();
+    }
+
+    async function trainRlPolicy() {
+      const btn = document.getElementById("btnTrainRl");
+      btn.disabled = true;
+      btn.textContent = "Training RL…";
+      showLabToast("Training RL Neural Policy (6 episodes)…");
+      try {
+        const res = await fetch("/api/rl/train", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ episodes: 6, steps_per_episode: 75 }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "RL train failed");
+        showLabToast(`RL trained (${data.policy.trained_episodes} ep · best ${data.policy.best_coverage_pct}%)`);
+        await fetchState();
+      } catch (e) {
+        showLabToast(e.message || "RL error", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Train RL Policy";
+      }
+    }
+
+    async function runBenchmarkSuite() {
+      const btn = document.getElementById("btnRunBench");
+      btn.disabled = true;
+      btn.textContent = "Running 6 Trials…";
+      showLabToast("Running 6 headless trials (Fault Modes + RL vs Voronoi+A* & Greedy)…");
+      try {
+        const res = await fetch("/api/benchmark/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ steps_per_trial: 200 }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Benchmark failed");
+        benchItems = Array.isArray(data.results) ? data.results : [];
+        drawBench(benchItems);
+        showLabToast("6-trial benchmark suite saved to exports");
+      } catch (err) {
+        showLabToast(err.message || "Benchmark error", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run 6-Trial Benchmark";
+      }
+    }
+
+    async function saveRecording() {
+      try {
+        const res = await fetch("/api/replay/export", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Save failed");
+        showLabToast(`Saved ${data.filename} (${data.frame_count} frames)`);
+        await refreshRecordingsList();
+      } catch (e) {
+        showLabToast(e.message || "Save error", true);
+      }
+    }
+
+    async function exportReplayVideo() {
+      const btn = document.getElementById("btnExportVideo");
+      btn.disabled = true;
+      btn.textContent = "Rendering MP4…";
+      const sel = document.getElementById("savedRecordingsSel").value || null;
+      try {
+        const res = await fetch("/api/replay/export-video", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: sel, fps: 12 }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Video export failed");
+        showLabToast(`Rendered ${data.filename} (${data.frames_rendered} frames)`);
+        document.getElementById("videoLinkSlot").innerHTML =
+          `<a class="dl-link" href="${data.url}" target="_blank" download>Download ${data.filename} ↗</a>`;
+        await refreshRecordingsList();
+      } catch (e) {
+        showLabToast(e.message || "MP4 export error", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Export MP4 Video";
+      }
+    }
+
+    let cinemaPollTimer = null;
+    async function pollCinemaProgress() {
+      try {
+        const res = await fetch("/api/isaac/cinematic-status", { cache: "no-store" });
+        if (!res.ok) return;
+        const st = await res.json();
+        const slot = document.getElementById("videoLinkSlot");
+        if (!slot) return;
+        if (st.status === "initializing" || st.status === "rendering" || st.status === "stitching") {
+          slot.innerHTML = `<span class="pill replay">Path-Tracing ${st.progress_pct || 0}% (${st.frame || 0}/${st.total_frames || 0})</span>`;
+        } else if (st.status === "done" && st.mp4_url) {
+          slot.innerHTML = `<a href="${st.mp4_url}" target="_blank" download style="color:#34d399;font-weight:700;font-size:12px;text-decoration:none;border:1px solid rgba(52,211,153,0.45);padding:4px 9px;border-radius:6px;background:rgba(16,185,129,0.14);">Download Path-Traced HD MP4 ↗</a>`;
+          if (cinemaPollTimer) { clearInterval(cinemaPollTimer); cinemaPollTimer = null; }
+        } else if (st.status === "error") {
+          slot.innerHTML = `<span style="color:#fb7185;font-size:11px;">Render error</span>`;
+          if (cinemaPollTimer) { clearInterval(cinemaPollTimer); cinemaPollTimer = null; }
+        }
+      } catch (_) {}
+    }
+
+    async function launchCinematic3D() {
+      const btn = document.getElementById("btnCinematic3D");
+      btn.disabled = true;
+      const sel = document.getElementById("savedRecordingsSel").value || null;
+      const styleSel = document.getElementById("cinemaStyleSel")?.value || "director_review";
+      try {
+        const res = await fetch("/api/isaac/cinematic-replay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filename: sel,
+            record_mp4: true,
+            render_mode: "pathtracing",
+            camera_style: styleSel,
+            spp: 128,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Launch failed");
+        showLabToast(`Path-Tracing 1080p HD MP4 (${styleSel.replace("_", " ")}) started! Watch progress in top-right.`);
+        if (cinemaPollTimer) clearInterval(cinemaPollTimer);
+        cinemaPollTimer = setInterval(pollCinemaProgress, 2500);
+        pollCinemaProgress();
+      } catch (e) {
+        showLabToast(e.message || "Cinematic 3D error", true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function refreshRecordingsList() {
+      try {
+        const res = await fetch("/api/replay/list", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const sel = document.getElementById("savedRecordingsSel");
+        const prev = sel.value;
+        const recs = (data.recordings || []).filter((r) => r.kind === "recording");
+        sel.innerHTML = `<option value="">-- Saved Recordings (${recs.length}) --</option>` +
+          recs.map((r) => `<option value="${r.filename}">${r.filename} (${r.size_kb} KB)</option>`).join("");
+        if (prev && recs.some((r) => r.filename === prev)) sel.value = prev;
+      } catch (_) {}
+    }
+
+    async function loadSelectedRecording() {
+      const fn = document.getElementById("savedRecordingsSel").value;
+      if (!fn) {
+        showLabToast("Select a saved .swarmx.json file first", true);
+        return;
+      }
+      try {
+        const res = await fetch("/api/replay/load", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: fn }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Load failed");
+        loadedRecording = data.recording;
+        frames = Array.isArray(loadedRecording.frames) ? loadedRecording.frames : [];
+        isReplay = true;
+        frameCursor = 0;
+        stopPlay();
+        renderAll();
+        showLabToast(`Loaded ${fn} (${frames.length} frames) — press Play!`);
+      } catch (e) {
+        showLabToast(e.message || "Load error", true);
+      }
+    }
+
+    async function exportMissionReport() {
+      const btn = document.getElementById("btnExportReport");
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch("/api/report/export", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Report export failed");
+        if (data.markdown_content) {
+          const blob = new Blob([data.markdown_content], { type: "text/markdown;charset=utf-8;" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = `mission_report_step_${data.step ?? 0}.md`;
+          a.click();
+        }
+        showLabToast(`Saved Markdown + HTML report (Step ${data.step})`);
+      } catch (err) {
+        showLabToast(err.message || "Report error", true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function exportGrid() {
+      await fetch("/api/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "export" })
+      });
+      showLabToast("Saved NPZ/JSON grid snapshot");
+    }
+
+    function exportCsv() {
+      const srcRows = loadedRecording ? frames : ((livePayload && livePayload.history) || []);
+      if (!srcRows.length) return;
+      const rows = [["frame", "step", "coverage_pct", "reachable_cov_pct", "solo_avg_pct", "mesh_lift_pct", "active", "comms_links"]];
+      srcRows.forEach((f, idx) => {
+        const cov = Number(f.coverage || 0);
+        const rcov = Number(f.reachable_cov ?? cov);
+        const solo = Number(f.mean_rover_cov || 0);
+        rows.push([idx, f.step, cov.toFixed(2), rcov.toFixed(2), solo.toFixed(2), Math.max(0, cov - solo).toFixed(2), f.active, f.comms_links]);
+      });
+      const blob = new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "swarmx_discovery_replay.csv";
+      a.click();
+    }
+
+    async function fetchState() {
+      if (fetchInFlight) return;
+      fetchInFlight = true;
+      try {
+        const res = await fetch("/api/state?compact=1", { cache: "no-store" });
+        if (!res.ok) return;
+        livePayload = await res.json();
+        mergeFramesFromPayload(livePayload);
+        requestRenderAll();
+      } catch (_) {}
+      finally {
+        fetchInFlight = false;
+      }
+    }
+
+    let wsLabConn = null;
+    let wsLabConnected = false;
+    let wsLabTimer = null;
+
+    function connectAnalyticsWebSocket() {
+      if (wsLabTimer) { clearTimeout(wsLabTimer); wsLabTimer = null; }
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      try {
+        const ws = new WebSocket(`${proto}//${location.host}/ws/state?heatmap=0`);
+        wsLabConn = ws;
+        ws.onopen = () => { wsLabConnected = true; };
+        ws.onmessage = (ev) => {
+          try {
+            livePayload = JSON.parse(ev.data);
+            mergeFramesFromPayload(livePayload);
+            if (!isReplay && !loadedRecording) requestRenderAll();
+          } catch (_) {}
+        };
+        ws.onclose = () => {
+          wsLabConnected = false;
+          wsLabTimer = setTimeout(connectAnalyticsWebSocket, 2500);
+        };
+        ws.onerror = () => { try { ws.close(); } catch (_) {} };
+      } catch (_) {
+        wsLabConnected = false;
+      }
+    }
+
+    function scheduleNextAnalyticsPoll() {
+      if (pollTimer) clearTimeout(pollTimer);
+      const delay = document.hidden ? 1500 : (wsLabConnected ? 2200 : 400);
+      pollTimer = setTimeout(async () => {
+        if (!wsLabConnected) await fetchState();
+        scheduleNextAnalyticsPoll();
+      }, delay);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && !wsLabConnected) fetchState();
+    });
+
+    async function fetchBench() {
+      try {
+        const res = await fetch("/api/benchmark", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        benchItems = data.results || [];
+        drawBench(benchItems);
+      } catch (_) {}
+    }
+
+    async function runAiDebrief() {
+      const btn = document.getElementById("btnAiDebrief");
+      const box = document.getElementById("aiDebriefBox");
+      if (btn) btn.disabled = true;
+      if (box) box.innerHTML = `<span style="color:#7dd3fc;">Generating local AI Commander After-Action Review…</span>`;
+      try {
+        const res = await fetch("/api/ai/debrief", { method: "POST" });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Debrief failed");
+        const strLi = (d.strengths || []).map((x) => `<li>${x}</li>`).join("");
+        const botLi = (d.bottlenecks || []).map((x) => `<li>${x}</li>`).join("");
+        const recLi = (d.recommendations || []).map((x) => `<li>${x}</li>`).join("");
+        if (box) {
+          box.innerHTML =
+            `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">` +
+            `<strong style="color:#34d399;font-size:13px;">${d.headline}</strong>` +
+            `<span style="font-size:10px;font-family:var(--mono);color:#94a3b8;">${d.provider} · ${d.latency_ms}ms · $0.00</span></div>` +
+            `<p style="margin:0 0 8px 0;color:#e2e8f0;">${d.narrative}</p>` +
+            `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:11px;">` +
+            `<div><strong style="color:#6ee7b7;">Strengths</strong><ul style="margin:4px 0 0 16px;padding:0;">${strLi}</ul></div>` +
+            `<div><strong style="color:#fda4af;">Bottlenecks</strong><ul style="margin:4px 0 0 16px;padding:0;">${botLi}</ul></div>` +
+            `<div><strong style="color:#7dd3fc;">Next Actions</strong><ul style="margin:4px 0 0 16px;padding:0;">${recLi}</ul></div></div>`;
+        }
+        showLabToast(`AI Debrief ready (${d.provider})`);
+      } catch (e) {
+        if (box) box.innerHTML = `<span style="color:#fda4af;">${e.message || "AI Debrief error"}</span>`;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function runMultiSeedTournament() {
+      const btn = document.getElementById("btnTournament");
+      const box = document.getElementById("aiDebriefBox");
+      if (btn) btn.disabled = true;
+      if (box) box.innerHTML = `<span style="color:#7dd3fc;">Running 4-Seed × 4-Policy Statistical Tournament (16 trials)…</span>`;
+      try {
+        const res = await fetch("/api/benchmark/tournament", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ num_seeds: 4, steps_per_trial: 90 }),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Tournament failed");
+        const rows = (d.results || []).map((r, i) =>
+          `<tr><td><strong>#${i + 1} ${r.label}</strong></td><td>${r.cov_mean}% ± ${r.cov_std}%</td><td>${r.eff_mean} ± ${r.eff_std}</td><td>${r.seeds} seeds</td></tr>`
+        ).join("");
+        if (box) {
+          box.innerHTML =
+            `<div style="display:flex;justify-content:space-between;margin-bottom:6px;">` +
+            `<strong style="color:#7dd3fc;">Statistical Policy Tournament (${d.seeds} Seeds · ${d.elapsed_s}s)</strong>` +
+            `<span style="font-size:10px;color:#94a3b8;">Mean ± Std Dev</span></div>` +
+            `<table style="width:100%;font-size:11.5px;border-collapse:collapse;"><thead><tr><th>Policy</th><th>Reachable Coverage</th><th>Efficiency</th><th>Trials</th></tr></thead><tbody>${rows}</tbody></table>`;
+        }
+        showLabToast(`Tournament complete in ${d.elapsed_s}s`);
+      } catch (e) {
+        if (box) box.innerHTML = `<span style="color:#fda4af;">${e.message || "Tournament error"}</span>`;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function runAiCoachReview() {
+      const btn = document.getElementById("btnAiReview");
+      const box = document.getElementById("aiDebriefBox");
+      if (btn) btn.disabled = true;
+      if (box) box.innerHTML = `<span style="color:#7dd3fc;">Analyzing mission telemetry with local AI Root-Cause Coach (JSON Schema Guarded)…</span>`;
+      try {
+        const res = await fetch("/api/ai/review", { method: "POST" });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "AI Coach failed");
+        const recAct = d.recommended_action || "keep_current";
+        const actLbl = d.action_label || recAct;
+        const fixBtn = recAct !== "keep_current"
+          ? `<button type="button" class="btn-ok" style="margin-top:8px;" onclick="applyCoachFix('${recAct}')">Apply 1-Click Fix: ${actLbl}</button>`
+          : "";
+        if (box) {
+          box.innerHTML =
+            `<div class="ai-coach-card">` +
+            `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">` +
+            `<strong style="color:#38bdf8;font-size:13px;">AI Root-Cause Coach · Grade ${d.grade || "A"}</strong>` +
+            `<span style="font-size:10px;font-family:var(--mono);color:#94a3b8;">${d.provider || "local"} · ${d.latency_ms ?? 0}ms · $0.00</span></div>` +
+            `<div style="margin-bottom:5px;"><strong style="color:#fbbf24;">Root Cause:</strong> <span style="color:#e2e8f0;">${d.root_cause || "Nominal run"}</span></div>` +
+            `<div style="margin-bottom:5px;"><strong style="color:#34d399;">What-If Insight:</strong> <span style="color:#cbd5e1;">${d.what_if_insight || ""}</span></div>` +
+            fixBtn +
+            `</div>`;
+        }
+        showLabToast(`AI Coach Grade ${d.grade || "A"} ready`);
+      } catch (e) {
+        if (box) box.innerHTML = `<span style="color:#fda4af;">${e.message || "AI Coach error"}</span>`;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function applyCoachFix(recAct) {
+      try {
+        let payload = null;
+        let url = "/api/control";
+        if (recAct === "switch_ppo_rl") {
+          url = "/api/policy";
+          payload = { policy_mode: "rl_policy" };
+        } else if (recAct === "enable_heterogeneous") {
+          url = "/api/fleet/heterogeneous";
+          payload = { enabled: true };
+        } else if (recAct === "dispatch_upstairs") {
+          url = "/api/floor/dispatch";
+          payload = { target_floor: 2, count: 3 };
+        } else {
+          payload = { action: recAct };
+        }
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Fix failed");
+        showLabToast(`Applied AI Coach fix: ${recAct}`);
+        fetchState();
+      } catch (e) {
+        showLabToast(e.message || "Could not apply fix");
+      }
+    }
+
+    async function runBlackBoxAnalytics() {
+      const box = document.getElementById("aiDebriefBox");
+      if (box) box.innerHTML = `<span style="color:#ddd6fe;">Inspecting Flight Recorder Black Box...</span>`;
+      try {
+        const res = await fetch("/api/ai/blackbox", { method: "POST" });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Black Box failed");
+        if (box) {
+          box.innerHTML =
+            `<div class="ai-coach-card">` +
+            `<div style="display:flex;justify-content:space-between;margin-bottom:5px;">` +
+            `<strong style="color:#c4b5fd;">Black Box: ${d.incident_title}</strong>` +
+            `<span style="font-size:10px;color:#94a3b8;">${d.provider} · ${d.latency_ms}ms · $0.00</span></div>` +
+            `<div style="margin-bottom:4px;"><strong>Cause:</strong> ${d.root_cause}</div>` +
+            `<div style="color:#34d399;"><strong>Fix:</strong> ${d.fix_summary}</div></div>`;
+        }
+        showLabToast("Black Box analysis ready");
+      } catch (e) {
+        if (box) box.innerHTML = `<span style="color:#fda4af;">Black Box error</span>`;
+      }
+    }
+
+    async function generateYoloBatch() {
+      const btn = document.getElementById("btnGenYoloBatch");
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch("/api/dataset/generate-batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ count: 24 }),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Batch error");
+        showLabToast(`Generated ${d.frames_generated} YOLO frames (${d.total_labels} labels)!`);
+      } catch (e) {
+        showLabToast("YOLO batch generation failed");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function saveMissionToDb() {
+      const btn = document.getElementById("btnSaveDbRun");
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch("/api/db/missions/save", { method: "POST" });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Save failed");
+        showLabToast(`Saved to SQLite DB (Run #${d.id})`);
+        loadSqliteMissionHistory();
+      } catch (e) {
+        showLabToast(e.message || "SQLite save error");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function loadSqliteMissionHistory() {
+      const box = document.getElementById("dbMissionHistory");
+      if (!box) return;
+      try {
+        const res = await fetch("/api/db/missions?limit=12", { cache: "no-store" });
+        const d = await res.json();
+        const items = Array.isArray(d.missions) ? d.missions : [];
+        if (!items.length) {
+          box.innerHTML = `<span style="color:#64748b;">No missions archived in SQLite yet. Click <strong>Save Run (SQLite)</strong> above.</span>`;
+          return;
+        }
+        const bestCov = Math.max(...items.map((m) => Number(m.reachable_cov_pct || m.coverage_pct || 0)));
+        const hdr = `<div style="font-size:10.5px;color:#34d399;margin-bottom:5px;font-family:var(--mono);">Best Saved Reachable Coverage: <strong>${bestCov.toFixed(1)}%</strong> (${items.length} archived runs)</div>`;
+        const rows = items.map((m) =>
+          `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;border:1px solid rgba(255,255,255,0.06);border-radius:6px;margin-bottom:4px;background:rgba(4,7,16,0.5);">` +
+          `<div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">` +
+          `<strong style="color:#e2e8f0;">#${m.id} ${String(m.scenario || "Arena").slice(0, 24)}</strong> ` +
+          `<span style="color:#64748b;font-family:var(--mono);">${m.num_floors || 1}F · ${m.policy_mode || "voronoi"}</span></div>` +
+          `<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">` +
+          `<span style="font-family:var(--mono);white-space:nowrap;color:#7dd3fc;">${Number(m.reachable_cov_pct || m.coverage_pct || 0).toFixed(0)}% · ${m.survivors_rescued || 0}/${m.survivors_found || 0} surv · s${m.steps || 0}</span>` +
+          `<button type="button" class="btn-mini btn-fault" style="padding:1px 6px;" title="Delete archived run" onclick="deleteDbMission(${m.id})">×</button>` +
+          `</div></div>`
+        ).join("");
+        box.innerHTML = hdr + rows;
+      } catch (_) {
+        box.innerHTML = `<span style="color:#64748b;">SQLite history unavailable.</span>`;
+      }
+    }
+
+    async function deleteDbMission(runId) {
+      try {
+        await fetch(`/api/db/missions/${runId}`, { method: "DELETE" });
+        showLabToast(`Deleted archived Run #${runId}`);
+        loadSqliteMissionHistory();
+      } catch (_) {}
+    }
+
+    drawEmptyMapPlaceholder();
+    renderPinnedStrip();
+    loadSqliteMissionHistory();
+    fetchState().then(() => {
+      connectAnalyticsWebSocket();
+      scheduleNextAnalyticsPoll();
+    });
+    fetchBench();
+    refreshRecordingsList();
+    pollCinemaProgress();
+    setInterval(fetchBench, 8000);
+  </script>
+  <script>
+    // Mirror timelinePins into visual semantic event pips under #frameSlider
+    setInterval(() => {
+      const bar = document.getElementById("sxTimelineMarkers");
+      const pins = document.getElementById("timelinePins");
+      const sl = document.getElementById("frameSlider");
+      if (!bar || !pins || !sl) return;
+      const maxVal = Math.max(1, Number(sl.max || 1));
+      const btns = pins.querySelectorAll("button");
+      if (bar.dataset.cnt === String(btns.length) && bar.dataset.max === String(maxVal)) return;
+      bar.dataset.cnt = String(btns.length);
+      bar.dataset.max = String(maxVal);
+      bar.innerHTML = "";
+      btns.forEach((b, idx) => {
+        const txt = (b.textContent || "").toLowerCase();
+        const col = txt.includes("rescued") ? "#22c55e" : (txt.includes("fault") || txt.includes("haz") ? "#ef4444" : "#f59e0b");
+        const m = txt.match(/s(\d+)/);
+        const pct = m ? Math.min(98, Math.max(2, (idx + 1) / Math.max(1, btns.length + 1) * 100)) : ((idx + 1) / (btns.length + 1)) * 100;
+        const dot = document.createElement("span");
+        dot.className = "sx-tm-dot";
+        dot.style.left = `${pct.toFixed(1)}%`;
+        dot.style.background = col;
+        dot.title = b.textContent || "Event";
+        bar.appendChild(dot);
+      });
+    }, 900);
+  </script>
+</body>
+</html>

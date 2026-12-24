@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SWARM-X — Mobile Incident Commander</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: #101726;
+      --line: rgba(255, 255, 255, 0.10);
+      --text: #f1f5f9;
+      --sub: #94a3b8;
+      --cyan: #38bdf8;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      max-width: 520px;
+      margin-inline: auto;
+    }
+    .hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .brand { font-weight: 800; font-size: 15px; letter-spacing: 0.08em; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--emerald); }
+    .link { font-size: 12px; color: var(--cyan); text-decoration: none; font-weight: 600; }
+    .ticker {
+      background: rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 12px;
+      font-family: Consolas, ui-monospace, monospace;
+      color: #bae6fd;
+      margin-bottom: 10px;
+      min-height: 36px;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+    .kpi-k { font-size: 10px; color: var(--sub); text-transform: uppercase; font-weight: 700; }
+    .kpi-v { font-size: 20px; font-weight: 800; margin-top: 3px; font-family: Consolas, monospace; }
+    canvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      background: #040710;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      display: block;
+      margin-bottom: 12px;
+    }
+    .big-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    button.big {
+      appearance: none;
+      border-radius: 12px;
+      min-height: 52px;
+      padding: 14px 12px;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text);
+      border: 1px solid var(--line);
+      background: var(--card);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button.big:active { transform: scale(0.97); }
+    button.b-cyan { border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.14); color: #bae6fd; }
+    button.b-em { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.14); color: #a7f3d0; }
+    button.b-amb { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.14); color: #fde68a; }
+    button.b-rose { border-color: rgba(239, 68, 68, 0.55); background: rgba(239, 68, 68, 0.14); color: #fecaca; }
+    .toast { text-align: center; font-size: 12px; color: var(--emerald); min-height: 18px; font-weight: 600; }
+    .sx-mobile-sticky {
+      position: sticky;
+      bottom: 8px;
+      z-index: 40;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 8px;
+      margin-top: 12px;
+      border-radius: 14px;
+      background: rgba(8, 12, 22, 0.92);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.9);
+    }
+    .sx-mobile-sticky button {
+      min-height: 46px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 13.5px;
+    }
+  </style>
+  <link rel="stylesheet" href="/static/swarmx.css?v=7" />
+</head>
+<body>
+  <div class="hdr">
+    <div class="brand"><span class="dot"></span>SWARM-X MOBILE</div>
+    <a class="link" href="/">Desktop Ops ↗</a>
+  </div>
+
+  <div id="mTicker" class="ticker">Connecting to SWARM-X command telemetry…</div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-k">Coverage</div><div class="kpi-v" id="mCov">0%</div></div>
+    <div class="kpi"><div class="kpi-k">Rescued</div><div class="kpi-v" id="mSurv">0/0</div></div>
+    <div class="kpi"><div class="kpi-k">Crowd Out</div><div class="kpi-v" id="mCrowd">0</div></div>
+  </div>
+
+  <canvas id="mCanvas" width="420" height="420"></canvas>
+
+  <div class="big-grid">
+    <button class="big b-em" onclick="mobCmd('/api/control', {action:'start'})">▶ Start / Resume</button>
+    <button class="big b-amb" onclick="mobCmd('/api/control', {action:'pause'})">⏸ Pause Fleet</button>
+    <button class="big b-cyan" onclick="mobCmd('/api/drones/toggle', {})">🚁 Toggle UAVs</button>
+    <button class="big b-em" onclick="mobCmd('/api/floor/dispatch', {target_floor:2, count:3})">↑ Send Upstairs</button>
+    <button class="big b-rose" onclick="mobCmd('/api/disaster/event', {event:'aftershock'})">🌋 Aftershock</button>
+    <button class="big b-amb" onclick="mobCmd('/api/disaster/event', {event:'blackout'})">⚡ Blackout</button>
+  </div>
+  <div id="mToast" class="toast"></div>
+
+  <script>
+    const c = document.getElementById("mCanvas");
+    const ctx = c.getContext("2d");
+
+    async function mobCmd(url, body) {
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const d = await res.json();
+        document.getElementById("mToast").textContent = d.ticker || d.status || "Command sent!";
+      } catch (e) {
+        document.getElementById("mToast").textContent = "Command failed";
+      }
+    }
+
+    async function tick() {
+      try {
+        const res = await fetch("/api/state?compact=1&lite=1", { cache: "no-store" });
+        const st = await res.json();
+        document.getElementById("mCov").textContent = `${Number(st.reachable_coverage_pct || st.coverage || 0).toFixed(0)}%`;
+        document.getElementById("mSurv").textContent = `${st.survivors_rescued || 0}/${st.survivors_discovered || 0}`;
+        const cr = st.crowd || {};
+        document.getElementById("mCrowd").textContent = `${cr.evacuated || 0}/${cr.total || 0}`;
+        if (st.disaster && st.disaster.director_ticker) {
+          document.getElementById("mTicker").textContent = st.disaster.director_ticker;
+        }
+        drawMini(st);
+      } catch (_) {}
+    }
+
+    function drawMini(st) {
+      const W = c.width, H = c.height;
+      ctx.fillStyle = "#040710";
+      ctx.fillRect(0, 0, W, H);
+      const half = Number(st.arena_half_size_m || 15);
+      const pad = 22;
+      const sc = (W - pad * 2) / (half * 2);
+      const toPx = (x, y) => [W * 0.5 + x * sc, H * 0.5 - y * sc];
+
+      // Floodwater tint
+      if (st.disaster && st.disaster.flood_level_m > 0.03) {
+        ctx.fillStyle = "rgba(14, 165, 233, 0.16)";
+        ctx.fillRect(pad, pad, W - pad * 2, H - pad * 2);
+      }
+      ctx.strokeStyle = "#fb923c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
+
+      // Discovered walls
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.6;
+      for (const w of (st.walls || [])) {
+        const [x1, y1] = toPx(w.x1, w.y1), [x2, y2] = toPx(w.x2, w.y2);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+      // Civilians
+      for (const civ of ((st.crowd && st.crowd.civilians) || [])) {
+        const [cx, cy] = toPx(civ.x, civ.y);
+        ctx.fillStyle = civ.guided_by != null ? "#34d399" : "#fde047";
+        ctx.beginPath(); ctx.arc(cx, cy, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+      // Survivors
+      for (const sv of (st.survivors || [])) {
+        if (!sv.discovered) continue;
+        const [sx, sy] = toPx(sv.x, sv.y);
+        ctx.fillStyle = sv.status === "rescued" ? "#facc15" : "#10b981";
+        ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2); ctx.fill();
+      }
+      // Rovers
+      for (const r of (st.robots || [])) {
+        const [rx, ry] = toPx(r.x, r.y);
+        ctx.fillStyle = r.active === false ? "#ef4444" : (r.unit_class === "medic" ? "#34d399" : "#38bdf8");
+        ctx.beginPath(); ctx.arc(rx, ry, 5, 0, Math.PI * 2); ctx.fill();
+      }
+      // Micro-Drones
+      for (const d of (st.drones || [])) {
+        const [dx, dy] = toPx(d.x, d.y);
+        ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(dx, dy, 6.5, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    tick();
+    setInterval(tick, 450);
+  </script>
+  <div class="sx-mobile-sticky" role="toolbar" aria-label="Quick thumb actions">
+    <button class="big b-em" onclick="sendCtrl('start')">▶ Start</button>
+    <button class="big b-amb" onclick="sendCtrl('pause')">⏸ Pause</button>
+    <button class="big b-rose" onclick="sendCtrl('reset')">↺ Reset</button>
+  </div>
+</body>
+</html>
